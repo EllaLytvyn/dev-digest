@@ -16,7 +16,13 @@ function clockTime(): string {
   return new Date().toTimeString().slice(0, 8);
 }
 
+/** How long a completed run's event buffer stays replayable for late SSE
+ *  subscribers. The trace is already persisted in `run_traces` by then. */
+export const COMPLETED_RUN_RETENTION_MS = 10 * 60_000;
+
 export class RunBus {
+  constructor(private opts: { retentionMs?: number } = {}) {}
+
   private emitters = new Map<string, EventEmitter>();
   private buffers = new Map<string, RunEvent[]>();
   private seq = new Map<string, number>();
@@ -61,6 +67,12 @@ export class RunBus {
 
   /** Subscribe to live events. Replays any buffered events first. */
   subscribe(runId: string, listener: (e: RunEvent) => void): () => void {
+    if (this.completed.has(runId)) {
+      // Nothing more will be published: replay only, without creating an
+      // emitter that nobody would ever release.
+      for (const buffered of this.buffers.get(runId) ?? []) listener(buffered);
+      return () => undefined;
+    }
     const e = this.emitterFor(runId);
     for (const buffered of this.buffers.get(runId) ?? []) listener(buffered);
     e.on('event', listener);
@@ -72,14 +84,23 @@ export class RunBus {
     return this.buffers.get(runId) ?? [];
   }
 
-  /** Signal completion and release buffers/emitters. */
+  /**
+   * Signal completion. The emitter is released now; the event buffer stays
+   * replayable for `retentionMs`, then is dropped so a long-running server does
+   * not keep every run's full log in memory. The run id stays in `completed`
+   * (a few bytes) so a late subscriber still gets an immediate "done".
+   */
   complete(runId: string): void {
     const e = this.emitters.get(runId);
     this.completed.add(runId);
     this.cancelled.delete(runId);
     e?.emit('done');
-    // Keep the buffer briefly available for late subscribers; clear emitter.
     this.emitters.delete(runId);
+    const timer = setTimeout(() => {
+      this.buffers.delete(runId);
+      this.seq.delete(runId);
+    }, this.opts.retentionMs ?? COMPLETED_RUN_RETENTION_MS);
+    timer.unref?.(); // never keep the process alive just to evict a buffer
   }
 
   /** Whether a run has already completed (for replay-then-end late subscribers). */
