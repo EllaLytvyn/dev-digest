@@ -6,6 +6,7 @@ Search `server/docs/`, `server/specs/`, `server/INSIGHTS.md` first.
 ## Commands
 - `pnpm dev` · `pnpm db:migrate` · `pnpm db:seed` (migrations are NOT applied on boot)
 - unit (hermetic): `pnpm exec vitest run --exclude '**/*.it.test.ts'`
+- lint: `pnpm lint` (type-aware: an unhandled promise must be awaited or marked `void`)
 - integration (Postgres via testcontainers): `pnpm exec vitest run .it.test`
 
 ## Conventions (non-default)

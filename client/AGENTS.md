@@ -7,6 +7,7 @@ Search `client/docs/`, `client/specs/`, `client/INSIGHTS.md` first.
 - Types/contracts come from `@devdigest/shared` (Zod) — never hand-duplicate them.
 - All API access goes through `src/lib/api.ts` (`apiFetch` → normalized `ApiError`).
 - Tests: vitest + RTL with mocked `fetch`; no API, DB, or browser.
+- Lint: `pnpm lint` (CI); `components/` and `lib/` must never import from `app/` — ESLint fails on it.
 
 ## Use when
 - Page/route map, commands → read `client/README.md`
