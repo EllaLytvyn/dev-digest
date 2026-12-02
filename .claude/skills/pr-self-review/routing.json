@@ -1,0 +1,95 @@
+{
+  "$comment": "Source of truth for which skill reviews which changed files. A file goes to a skill when it matches `paths` (and not `exclude`) and, if `requireContent` is set, when its added lines match one of those regexes. `contentAnywhere` pulls in any code file whose added lines match, wherever it lives. Every skill in .claude/skills must be either here or in `notReviewSkills`, otherwise the report warns 'unmapped skill'.",
+  "codeExtensions": [".ts", ".tsx", ".mts", ".cts", ".js", ".mjs", ".cjs", ".json", ".sql", ".yml", ".yaml"],
+  "maxLinesPerBucket": 400,
+  "inlineMaxFiles": 3,
+  "reviewSkills": {
+    "frontend-ui-architecture": {
+      "paths": ["client/src/**/*.{ts,tsx}"],
+      "exclude": ["client/src/vendor/**", "client/src/**/*.test.{ts,tsx}"]
+    },
+    "react-best-practices": {
+      "paths": ["client/src/**/*.tsx", "client/src/**/use*.ts", "client/src/**/hooks/**/*.ts"],
+      "exclude": ["client/src/vendor/shared/**", "client/src/**/*.test.{ts,tsx}"]
+    },
+    "next-best-practices": {
+      "paths": ["client/src/app/**", "client/next.config.mjs", "client/src/middleware.ts", "client/src/i18n/**"],
+      "contentAnywhere": ["^\\s*['\"]use (client|server)['\"]", "from ['\"]next/"]
+    },
+    "react-testing-library": {
+      "paths": ["client/**/*.test.{ts,tsx}", "client/src/test/**", "client/vitest.config.ts"]
+    },
+    "onion-architecture": {
+      "paths": ["server/src/**/*.ts", "reviewer-core/src/**/*.ts", "server/.dependency-cruiser.cjs", "server/.dependency-cruiser-known-violations.json"],
+      "exclude": ["server/src/db/migrations/**"]
+    },
+    "fastify-best-practices": {
+      "paths": ["server/src/modules/**/routes*.ts", "server/src/modules/index.ts", "server/src/modules/_shared/**", "server/src/platform/**", "server/src/app.ts", "server/src/server.ts"],
+      "contentAnywhere": ["from ['\"](fastify|@fastify/|fastify-plugin)", "\\.register\\("],
+      "exclude": ["client/**"]
+    },
+    "drizzle-orm-patterns": {
+      "paths": ["server/src/**/repository*.ts", "server/src/**/repository/**", "server/src/**/*.repo.ts", "server/src/db/**/*.ts", "server/drizzle.config.ts"],
+      "contentAnywhere": ["from ['\"]drizzle-orm", "\\.transaction\\(", "db/schema"],
+      "exclude": ["client/**"]
+    },
+    "postgresql-table-design": {
+      "paths": ["server/src/db/schema.ts", "server/src/db/schema/**", "server/src/db/migrations/*.sql"]
+    },
+    "zod": {
+      "paths": ["server/src/vendor/shared/contracts/**", "client/src/vendor/shared/contracts/**"],
+      "contentAnywhere": ["from ['\"]zod['\"]", "\\bz\\.(object|string|number|enum|array|union|discriminatedUnion|infer)\\b", "\\.safeParse\\(", "[A-Za-z]Schema\\.parse\\("]
+    },
+    "security": {
+      "paths": [
+        "server/src/**/*.ts",
+        "reviewer-core/src/**/*.ts",
+        "client/next.config.mjs",
+        "client/src/lib/api.ts",
+        "client/src/middleware.ts",
+        ".github/workflows/**",
+        "scripts/**",
+        "docker-compose.yml",
+        "server/docker-compose.yml"
+      ],
+      "exclude": ["**/*.test.ts", "**/*.it.test.ts", "server/src/db/migrations/**"],
+      "contentAnywhere": [
+        "process\\.env",
+        "dangerouslySetInnerHTML",
+        "\\b(exec|execSync|spawn|execFile)\\(",
+        "\\beval\\(|new Function\\(",
+        "[Ss]ecret|apiKey|api_key|[Pp]assword|[Aa]uthorization|[Bb]earer ",
+        "innerHTML",
+        "child_process"
+      ]
+    },
+    "typescript-expert": {
+      "paths": ["**/tsconfig*.json"],
+      "contentAnywhere": ["\\bas any\\b", ":\\s*any\\b", "@ts-(ignore|expect-error|nocheck)", "\\bas unknown as\\b", "<[A-Z]\\w* extends ", "\\binfer [A-Z]"]
+    },
+    "@contract-check": {
+      "$comment": "Synthetic cross-package check (no skill folder): instructions in references/contract-check.md. Runs when the diff touches the API surface on either side.",
+      "instructions": "references/contract-check.md",
+      "paths": [
+        "server/src/modules/**/routes*.ts",
+        "server/src/vendor/shared/contracts/**",
+        "client/src/vendor/shared/contracts/**",
+        "client/src/lib/api.ts",
+        "client/src/lib/hooks/**",
+        "reviewer-core/src/**/types.ts"
+      ]
+    }
+  },
+  "notReviewSkills": {
+    "mermaid-diagram": "generates diagrams, does not review code",
+    "engineering-insights": "writes INSIGHTS.md; its content is fed to every reviewer instead",
+    "pr-self-review": "this skill"
+  },
+  "packageContext": {
+    "client": ["client/AGENTS.md", "client/INSIGHTS.md"],
+    "server": ["server/AGENTS.md", "server/INSIGHTS.md"],
+    "reviewer-core": ["reviewer-core/AGENTS.md", "reviewer-core/INSIGHTS.md"],
+    "e2e": ["e2e/AGENTS.md", "e2e/INSIGHTS.md"],
+    "root": ["AGENTS.md"]
+  }
+}
