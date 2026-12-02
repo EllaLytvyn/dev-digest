@@ -48,17 +48,17 @@ Script prints nothing and the DB stays empty → API fails with `relation "users
 <!-- ### YYYY-MM-DD — 2–3 sentence summary -->
 
 ### 2026-11-23
-Booted the app from zero (pnpm 10, Docker, freed ports 3000/3001) and fixed the silent migrate/seed no-op. Created the CLAUDE.md hierarchy (root + 4 packages) with per-package docs/, specs/, INSIGHTS.md and the `engineering-insights` skill.
+Booted the app from zero (pnpm 10, Docker, freed ports 3000/3001) and fixed the silent migrate/seed no-op. Created the AGENTS.md hierarchy (root + 4 packages) with per-package docs/, specs/, INSIGHTS.md and the `engineering-insights` skill.
 
 ### 2026-11-23 — M1 Run Cost Badge
 Persisted per-run cost (`agent_runs.cost_usd`, migrations 0010+0011) and exposed it on `GET /pulls/:id/runs`, the run trace and a per-PR sum on `GET /repos/:id/pulls`. Reviewed against the project skills afterwards: switched the column from double precision to numeric per `postgresql-table-design`.
 
 ### 2026-11-24 — onboarding & context review
-Read-only walkthrough of the architecture (DI container, modules, RunBus/SSE, review executor, repo-intel context slots) and drafted the CLAUDE.md/docs/spec/INSIGHTS layout. No code changed; findings recorded as patterns and open questions below.
+Read-only walkthrough of the architecture (DI container, modules, RunBus/SSE, review executor, repo-intel context slots) and drafted the AGENTS.md/docs/spec/INSIGHTS layout. No code changed; findings recorded as patterns and open questions below.
 
 ## Open Questions
 <!-- unresolved items, conflicting entries to review -->
 
-- Unverified conventions from the course slides: do domain tables carry `workspace_id` with a base-repository guard? Is repo-intel accessed only via a `container.repoIntel.*` facade? Confirm in `src/platform/container.ts` before adding to `server/CLAUDE.md`.
+- Unverified conventions from the course slides: do domain tables carry `workspace_id` with a base-repository guard? Is repo-intel accessed only via a `container.repoIntel.*` facade? Confirm in `src/platform/container.ts` before adding to `server/AGENTS.md`.
 - `ci_runs.cost_usd` and eval `cost_usd` are still `double precision` while `agent_runs.cost_usd` is now `numeric(14,10)` — align them before L08 aggregates join run costs across these tables?
 - 2026-11-24 · `RunBus.complete()` deletes only the emitter; `buffers`, `seq` and `completed` are never cleared, so every run's full event log stays in memory for the process lifetime. Is this a real leak on long-running dev servers — add a TTL eviction? Evidence: `src/platform/sse.ts` (`RunBus.complete`).

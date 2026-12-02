@@ -46,7 +46,7 @@ At the end of a substantial session also append one `Session Notes` entry (2–3
 | spans several packages | write the part relevant to each, to each file |
 | pure root config / CI only | usually not a module insight — skip it |
 
-Never write insights into this SKILL.md itself or into CLAUDE.md.
+Never write insights into this SKILL.md itself or into AGENTS.md.
 
 ## What counts (the 7 sections)
 
@@ -60,7 +60,7 @@ Each `INSIGHTS.md` has fixed sections — append each entry under the right one,
 - **Open Questions** — what's still unresolved (unconfirmed hunches go here).
 
 ## Quality gate — keep a candidate only if ALL hold
-1. Not obvious to anyone reading the code, and not already in README/docs/CLAUDE.md.
+1. Not obvious to anyone reading the code, and not already in README/docs/AGENTS.md.
 2. Would save the next agent 5+ minutes.
 3. Confirmed (fix worked, behaviour reproduced). A hunch → `Open Questions`.
 Reject: generic truisms, one-off transient failures, chat replay, anything needing a paragraph.
