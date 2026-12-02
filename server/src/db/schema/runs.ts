@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, integer, jsonb, timestamp, numeric } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, text, integer, jsonb, timestamp, numeric, index } from 'drizzle-orm/pg-core';
 import { workspaces } from './core';
 import { agents } from './agents';
 import { pullRequests } from './pulls';
@@ -33,7 +33,12 @@ export const agentRuns = pgTable('agent_runs', {
   score: integer('score'),
   /** Findings that tripped the agent's gate (severity ≥ ciFailOn). */
   blockers: integer('blockers'),
-});
+}, (t) => ({
+  // FKs are not indexed by Postgres: runs are listed per PR, and deleting an
+  // agent sets agent_id null across its runs.
+  prIdx: index('agent_runs_pr_id_idx').on(t.prId),
+  agentIdx: index('agent_runs_agent_id_idx').on(t.agentId),
+}));
 
 /** Whole trace of one run as a SINGLE jsonb document. */
 export const runTraces = pgTable('run_traces', {

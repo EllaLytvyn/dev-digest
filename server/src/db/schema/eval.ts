@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, integer, boolean, jsonb, timestamp, doublePrecision } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, text, integer, boolean, jsonb, timestamp, doublePrecision, numeric } from 'drizzle-orm/pg-core';
 import { workspaces } from './core';
 import { pullRequests } from './pulls';
 
@@ -31,7 +31,8 @@ export const evalRuns = pgTable('eval_runs', {
   precision: doublePrecision('precision'),
   citationAccuracy: doublePrecision('citation_accuracy'),
   durationMs: integer('duration_ms'),
-  costUsd: doublePrecision('cost_usd'),
+  /** USD — NUMERIC like agent_runs.cost_usd so cross-table sums stay exact. */
+  costUsd: numeric('cost_usd', { precision: 14, scale: 10, mode: 'number' }),
 });
 
 export const conformanceChecks = pgTable('conformance_checks', {
