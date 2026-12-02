@@ -217,17 +217,48 @@ pnpm 10. Це свідомо (див. коментарі в CI), але в AGENT
 | 5 | ✅ | Один `syncFromGitHub`; GET лишився з побічним ефектом (поведінку збережено). Poll тепер теж пише `opened_at` |
 | 6 | ✅ | `client/src/lib/findings.ts` |
 | 7 | ✅ | `client/src/lib/hooks/keys.ts` |
-| 8 | ⏸ | Потрібне рішення команди (JobRunner чи паралельність) |
+| 8 | 🟰 | Рішення: код не змінюється до M7 (див. «Рішення» нижче) |
 | 9 | ✅ | Буфер звільняється через 10 хв після завершення |
-| 10 | ⏸ | Лінтер не додано: `server/package.json` у skip-worktree, набір правил — рішення команди |
+| 10 | ✅ | ESLint у client і server, `pnpm lint` у CI (див. «Рішення» нижче) |
 | 11 | ✅ | `DiffViewer` → `key={f.path}`; решта індексів — у незмінних списках |
 | 12 | ✅/➖ | Прибрано `eslint-disable` у `ReviewRunAccordion`; `RunStatus` залишено (не баг) |
 | 13 | ✅ | `app/error.tsx`, `not-found.tsx`, `global-error.tsx` |
 | 14 | ✅ | Видалено `lib/hooks/index.ts`; `index.ts` компонентів — лише redirect, залишено |
 | 15 | ✅ | 34 імпорти → `@/` |
-| 16 | ⏸ | Не видалено: можлива заготовка під M5, потрібне рішення |
+| 16 | ➖ | Залишено: компоненти використовуються (див. «Рішення» нижче) |
 | 17 | ✅ | `ci_runs.cost_usd`, `eval_runs.cost_usd` → `numeric(14,10)` (міграція `0012`) |
 | 18 | ✅ | Діапазон > 300 рядків відкидається; `reviewer-core/test/grounding.test.ts`. `reduce.ts` досі без тестів |
 | 19 | ✅ | Задокументовано в кореневому `AGENTS.md` |
 
 Міграцію `0012` застосовано до dev-бази (`pnpm db:migrate`, 13 записів у `drizzle.__drizzle_migrations`). Після завершення паралельних сесій усі перевірки прогнано повторно, усе зелене: unit 185, integration 32, reviewer-core 28, client 69, `next build`, e2e 7/7, depcruise і shared-sync.
+
+## Рішення щодо відкладених пунктів (2026-12-02)
+
+**#8. Виконання review-ранів.** Код зараз не змінюємо: багатоагентне рев'ю — це завдання M7, і
+виконувати його наперед означало б виконати майлстоун замість курсу. Для M7 рекомендація така:
+- лишити виконання в `RunExecutor`, а не переносити його в `JobRunner`. У `JobRunner` таймаут
+  120 с і повтори всього хендлера: повтор знову викличе LLM (подвійна вартість), а в рану вже є
+  власні статус, трасування, скасування і reaper;
+- замінити `for` у `run-executor.ts` (`executeRuns`) на `PQueue` з обмеженою паралельністю
+  (2–3; `p-queue` уже є в залежностях). Кожен агент і так має свій `runId` і сам фіксує збій;
+- повторювати лише тимчасові помилки провайдера (429/5xx) через `withRetry` навколо
+  LLM-виклику, а не весь ран;
+- спільний `runLog` при паралельності перемежовуватиме рядки: позначати їх іменем агента.
+
+**#10. Лінтер.** Додано ESLint 9 (flat config) і `pnpm lint` у CI (`client.yml`, `server-unit.yml`):
+- client (`client/eslint.config.mjs`): правила Next.js, `react-hooks` і заборона імпортів із
+  `app/` у `components/` і `lib/` (помилка). `exhaustive-deps` і `no-unused-vars` поки що як
+  попередження;
+- server (`server/eslint.config.mjs`): `no-floating-promises` і `no-misused-promises`. Межі шарів
+  і далі перевіряє dependency-cruiser, тому дублювати їх в ESLint не треба;
+- знайдено й виправлено 3 порушення: `server.ts` (`void main()`), `AddRepoView` (`<a>` → `Link`),
+  `useMemo` у сторінці PR (неправильна залежність);
+- reviewer-core поки без лінтера: пакет малий, чистий, і його вже перевіряють `tsc` і тести.
+
+**#16. Невикористані компоненти.** Залишено обидва, бо в аудиті була помилка:
+- `components/showcase` імпортує smoke-тест (`src/test/smoke.test.tsx`), і це задокументована
+  перевірка UI-кіту (`src/vendor/ui/README.md`);
+- `components/mermaid-diagram` потрібен для M5: промпт онбордингу генерує mermaid-`diagram`, а в
+  контракті `knowledge.ts` є поле `diagram`.
+
+Після цих змін усе зелене: lint, typecheck, client 69, server unit 185, `next build`, e2e 7/7.

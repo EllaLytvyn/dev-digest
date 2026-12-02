@@ -29,8 +29,14 @@ Import severity order, `FILTER_SEVERITIES`, `visibleFindings`, `countBySeverity`
 ### 2026-12-02 · React Query keys only through queryKeys; no hooks barrel
 Build every `queryKey` (queries and `invalidateQueries`/`removeQueries`) with the `queryKeys` factory, and import hooks from their domain file (`@/lib/hooks/core`, `…/reviews`) — `lib/hooks/index.ts` was removed. A `vi.mock` must target the same module path the component imports. Evidence: `src/lib/hooks/keys.ts` (`queryKeys`), `SettingsApiKeys.test.tsx` (`vi.mock("@/lib/hooks/core")`).
 
+### 2026-12-02 · showcase/ and mermaid-diagram/ are not dead code
+Keep `components/showcase` and `components/mermaid-diagram` even though no page imports them — the smoke test renders the showcase as the UI-kit gate, and M5 onboarding renders the mermaid `diagram` field. Evidence: `src/test/smoke.test.tsx` (`Gallery`), `src/vendor/ui/README.md` (Showcase), shared `contracts/knowledge.ts` (`diagram`).
+
 ## Tool & Library Notes
 <!-- dependency quirks -->
+
+### 2026-12-02 · next build: "The Next.js plugin was not detected in your ESLint configuration"
+Register `@next/next` in a config object without `files`, and don't list `*.config.*` in `ignores` — Next checks detection by computing the config for `eslint.config.mjs` itself, so an ignored config file always looks plugin-less. Evidence: `client/eslint.config.mjs` (first plugins block), `pnpm build` output.
 
 ## Recurring Errors & Fixes
 <!-- error → cause → fix -->
@@ -49,6 +55,9 @@ Added per-severity counters + click filter to each run's findings list (counts f
 
 ### 2026-12-02 — improvement plan, frontend part
 Fixed the components → app import, keyed diff files by path, added `app/error.tsx` / `not-found.tsx` / `global-error.tsx`, replaced 34 deep relative imports with `@/`, introduced the query-key factory and dropped the hooks barrel. Verified with vitest, `next build`, hermetic e2e (7/7) and a live check of the 404 page.
+
+### 2026-12-02 — linter and deferred plan items
+Added ESLint (Next rules, react-hooks, the components/lib → app import ban as an error) and `pnpm lint` in CI; fixed an `<a>`+`router.push` link (now `Link`) and a `useMemo` with a stale dependency. Showcase/mermaid were kept after the audit claim of "unused" turned out wrong.
 
 ## Open Questions
 <!-- unresolved items, conflicting entries to review -->

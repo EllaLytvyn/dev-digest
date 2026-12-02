@@ -53,6 +53,9 @@ Wrap delete-then-insert / write-then-snapshot sequences in `this.db.transaction`
 ### 2026-12-02 · RunBus drops a completed run's buffer after the retention window
 Supersedes the Open Question on the RunBus leak. Expect `buffer(runId)` to be empty `COMPLETED_RUN_RETENTION_MS` (10 min) after `complete()` — persist the trace before completing (as `run-executor` does); only the run id stays in `completed` so late SSE subscribers still end. Evidence: `src/platform/sse.ts` (`RunBus.complete`), `test/run-bus.test.ts`.
 
+### 2026-12-02 · Fire-and-forget promises must be marked `void`
+Await a promise, `.catch` it, or write `void promise` when dropping it is deliberate — `pnpm lint` (typescript-eslint `no-floating-promises`, type-aware) fails CI on an unmarked one. Layering stays with dependency-cruiser, not ESLint. Evidence: `server/eslint.config.mjs`, `src/server.ts` (`void main()`), `.github/workflows/server-unit.yml` (lint step).
+
 ## Tool & Library Notes
 <!-- dependency quirks -->
 
@@ -99,3 +102,7 @@ Executed `docs/improvement-plan.md` items: transactions (agents, run delete, rep
 - `ci_runs.cost_usd` and eval `cost_usd` are still `double precision` while `agent_runs.cost_usd` is now `numeric(14,10)` — align them before L08 aggregates join run costs across these tables?
 - 2026-11-24 · `RunBus.complete()` deletes only the emitter; `buffers`, `seq` and `completed` are never cleared, so every run's full event log stays in memory for the process lifetime. Is this a real leak on long-running dev servers — add a TTL eviction? Evidence: `src/platform/sse.ts` (`RunBus.complete`).
 - 2026-12-02 · `server/tsconfig.json` uses `moduleResolution: "Bundler"`, so `tsc` accepts a relative import without `.js`; does `node dist/server.js` then fail with ERR_MODULE_NOT_FOUND (unverified, `pnpm dev` via tsx works either way)? If yes, add a lint/depcruise rule instead of relying on review (`pr-self-review` rule `TS-11`).
+
+### 2026-12-02 · How to parallelize review runs in M7
+Unverified recommendation: keep execution in `RunExecutor` with a bounded `PQueue` and retry only transient LLM errors, rather than moving runs into `JobRunner`, whose whole-handler retry would re-call the LLM (double cost) and duplicate the run's own status/trace/cancel/reaper. Confirm when M7 is built. Evidence: `src/modules/reviews/run-executor.ts` (`executeRuns` loop), `src/platform/jobs.ts` (`JobRunner`), `docs/improvement-plan.md` (Рішення #8).
+
