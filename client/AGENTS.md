@@ -13,5 +13,6 @@ Search `client/docs/`, `client/specs/`, `client/INSIGHTS.md` first.
 - UI kit → read `client/src/vendor/ui/README.md`
 - Deep-dives → `client/docs/` · UI/flow specs → `client/specs/` · findings → `client/INSIGHTS.md`
 - App Router, RSC boundaries, data fetching → invoke skill `next-best-practices`
+- Where a file/component/helper/constant goes, splitting components, module boundaries → invoke skill `frontend-ui-architecture`
 - Components, hooks, state → invoke skill `react-best-practices`
 - Component/hook tests → invoke skill `react-testing-library`

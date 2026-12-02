@@ -17,6 +17,9 @@ Store USD in `numeric(p,s, { mode: 'number' })`, not `doublePrecision` — float
 ### 2026-11-24 · Reviewing the seeded PR #482 always returns 0 findings
 Its repo is never cloned, so the review falls back to `pr_files.patch`, which the seed leaves NULL → the agents get an empty diff. To test findings, write unified-diff hunks into `pr_files.patch` (and reset `pull_requests.last_reviewed_sha` to put the PR back in "Needs review"). Evidence: `src/modules/reviews/diff-loader.ts:37` (`diffFromPrFiles`), `src/db/seed.ts:120`, `src/modules/pulls/status.ts:51` (`deriveReviewStatus`).
 
+### 2026-12-02 · Read-then-write agent version bump lost concurrent edits
+Don't compute `version + 1` from a plain read and update in a separate statement: 5 parallel `AgentsRepository.update` calls ended at version 3 (not 6) with snapshots missing. Do the read with `.for('update')` inside the same `db.transaction` as the update and the `agent_versions` snapshot. Evidence: `src/modules/agents/repository.ts` (`update`), `test/transactions.it.test.ts` ("concurrent config edits").
+
 ## Codebase Patterns
 <!-- non-default conventions, architecture decisions + their reason -->
 
@@ -32,11 +35,35 @@ When changing which PR fields are imported, update BOTH `GET /repos/:id/pulls` (
 ### 2026-11-24 · Review runs bypass JobRunner and run agents sequentially
 Don't look for review runs in the `jobs` table or expect retry/concurrency limits: `runReview` creates `agent_runs` rows, returns run ids, then fires `void executor.executeRuns(...)`, which awaits agents one by one; crash recovery is only the boot-time stale-run reaper. Evidence: `src/modules/reviews/service.ts:133` (`runReview`), `src/modules/reviews/run-executor.ts:108` (`executeRuns`).
 
+### 2026-12-02 · Layer boundaries are CI-checked with a shrink-only baseline
+Before adding an import across layers, run `pnpm exec depcruise src ../reviewer-core/src --config .dependency-cruiser.cjs --ignore-known` and fix the code — never regenerate `.dependency-cruiser-known-violations.json` to hide a new violation (it froze 15 existing ones: Drizzle in pulls/polling/settings/workspace routes, adapters importing repo-intel constants). Evidence: `server/.dependency-cruiser.cjs` (`forbidden`), `.github/workflows/server-unit.yml` ("Architecture boundaries").
+
+### 2026-12-02 · New services get narrow deps, not the Container
+Give a new service an explicit deps object typed by ports (`{ repo, github, jobs }`) instead of `Container` — passing the container is a service locator that hides dependencies; existing services migrate only when touched. Evidence: `src/modules/repo-intel/service.ts` (`RepoIntelService`, 15 `this.container.*` uses).
+
+### 2026-12-02 · PR-list sync has one home: PullsService.syncFromGitHub
+Supersedes: "PR-list sync from GitHub is duplicated in two routes". Change imported PR fields only in `PullsRepository.upsertFromList` — both `GET /repos/:id/pulls` and `POST /repos/:id/poll` call `PullsService.syncFromGitHub`, and modules get the repo via `container.pullsRepo`. Evidence: `src/modules/pulls/service.ts` (`syncFromGitHub`), `src/modules/polling/routes.ts`.
+
+### 2026-12-02 · @devdigest/shared copies are now CI-checked
+Supersedes: "@devdigest/shared is two hand-synced copies" (they were reconciled; the server copy is the reference). Still edit both copies, then run `./scripts/check-shared-sync.sh` — CI `shared-sync.yml` fails on any drift. Evidence: `scripts/check-shared-sync.sh`, `.github/workflows/shared-sync.yml`.
+
+### 2026-12-02 · Multi-statement writes run in one repository-level transaction
+Wrap delete-then-insert / write-then-snapshot sequences in `this.db.transaction` inside the repository method, passing helpers an `Exec = Db | Tx` handle — otherwise a failed insert leaves the old rows deleted (e.g. an empty repo index, an agent with no skills). Evidence: `src/modules/agents/repository.ts` (`Exec`, `setSkills`), `src/modules/pulls/repository.ts` (`replaceDetail`), `test/transactions.it.test.ts`.
+
+### 2026-12-02 · RunBus drops a completed run's buffer after the retention window
+Supersedes the Open Question on the RunBus leak. Expect `buffer(runId)` to be empty `COMPLETED_RUN_RETENTION_MS` (10 min) after `complete()` — persist the trace before completing (as `run-executor` does); only the run id stays in `completed` so late SSE subscribers still end. Evidence: `src/platform/sse.ts` (`RunBus.complete`), `test/run-bus.test.ts`.
+
 ## Tool & Library Notes
 <!-- dependency quirks -->
 
 ### 2026-11-23 · pnpm 12 fails install on ignored build scripts
 pnpm 12 turns ignored build scripts (esbuild, ssh2, cpu-features, protobufjs) into a hard error `ERR_PNPM_IGNORED_BUILDS`; pnpm 10 only warns. → Use pnpm 10 (`npm i -g pnpm@10`). Evidence: `./scripts/dev.sh` output at "installing deps in server".
+
+### 2026-12-02 · A wrong depcruise regex passes silently
+After adding or editing a rule in `.dependency-cruiser.cjs`, prove it fires with a throwaway file that violates it, then delete the file — a mistyped `path`/`pathNot` simply matches nothing and reports "no violations". Evidence: probe files `src/modules/repos/zz-probe.ts`, `src/vendor/shared/zz-probe.ts` triggered all 6 targeted rules.
+
+### 2026-12-02 · depcruise baseline stops matching with symlinked node_modules
+Don't run the boundary check in a git worktree whose `node_modules` is a symlink to the main checkout: resolved `to` paths become `../../…/Users/…/server/node_modules/drizzle-orm/…`, `--ignore-known` no longer matches the baseline, and every frozen violation is reported as new. Use a real install, or treat such a run as a false failure. Evidence: `depcruise … --ignore-known --output-type json` in a scratch worktree reported 7 "new" violations against 0 in the main checkout.
 
 ## Recurring Errors & Fixes
 <!-- error → cause → fix -->
@@ -56,9 +83,19 @@ Persisted per-run cost (`agent_runs.cost_usd`, migrations 0010+0011) and exposed
 ### 2026-11-24 — onboarding & context review
 Read-only walkthrough of the architecture (DI container, modules, RunBus/SSE, review executor, repo-intel context slots) and drafted the AGENTS.md/docs/spec/INSIGHTS layout. No code changed; findings recorded as patterns and open questions below.
 
+### 2026-12-02 — Onion Architecture skill
+Created skill `onion-architecture` (layer map, per-tool rules, decision table) and encoded it in `server/.dependency-cruiser.cjs`, run in CI with a baseline of 15 existing violations. Decisions: narrow deps for new services, boy-scout fixes on touch, `reviewer-core/src/llm/` as the only SDK exception in the core.
+
+### 2026-12-02 — PR Self Review skill
+Created the manual-only, read-only skill `pr-self-review` (`.claude/skills/pr-self-review/`). It routes the local diff to the project skills via `routing.json`, runs tsc and `depcruise --ignore-known`, verifies criticals with a read-only subagent, and a script (`report.mjs`) decides PASS/BLOCKED/INCOMPLETE. `gate.mjs` can serve as a PreToolUse or pre-push hook; no hook is installed yet.
+
+### 2026-12-02 — improvement plan, sprint 1–2
+Executed `docs/improvement-plan.md` items: transactions (agents, run delete, repo-intel, PR detail), FK indexes + numeric `cost_usd` for `ci_runs`/`eval_runs` (migration `0012`), pulls/polling moved to repository + service (baseline 15 → 11), RunBus buffer eviction, shared copies reconciled + CI check. The dev DB still needs `pnpm db:migrate` for `0012`; review-run concurrency (JobRunner) was left for a team decision.
+
 ## Open Questions
 <!-- unresolved items, conflicting entries to review -->
 
 - Unverified conventions from the course slides: do domain tables carry `workspace_id` with a base-repository guard? Is repo-intel accessed only via a `container.repoIntel.*` facade? Confirm in `src/platform/container.ts` before adding to `server/AGENTS.md`.
 - `ci_runs.cost_usd` and eval `cost_usd` are still `double precision` while `agent_runs.cost_usd` is now `numeric(14,10)` — align them before L08 aggregates join run costs across these tables?
 - 2026-11-24 · `RunBus.complete()` deletes only the emitter; `buffers`, `seq` and `completed` are never cleared, so every run's full event log stays in memory for the process lifetime. Is this a real leak on long-running dev servers — add a TTL eviction? Evidence: `src/platform/sse.ts` (`RunBus.complete`).
+- 2026-12-02 · `server/tsconfig.json` uses `moduleResolution: "Bundler"`, so `tsc` accepts a relative import without `.js`; does `node dist/server.js` then fail with ERR_MODULE_NOT_FOUND (unverified, `pnpm dev` via tsx works either way)? If yes, add a lint/depcruise rule instead of relying on review (`pr-self-review` rule `TS-11`).

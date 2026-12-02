@@ -26,3 +26,5 @@ Search `server/docs/`, `server/specs/`, `server/INSIGHTS.md` first.
 - Routes, plugins, hooks, error handling → invoke skill `fastify-best-practices`
 - Queries, relations, transactions, migrations → invoke skill `drizzle-orm-patterns`
 - New table, index, constraint → invoke skill `postgresql-table-design`
+- Where backend code goes, layering, new module/service/repository/adapter → invoke skill `onion-architecture`
+  (boundary check: `pnpm exec depcruise src ../reviewer-core/src --config .dependency-cruiser.cjs --ignore-known`)

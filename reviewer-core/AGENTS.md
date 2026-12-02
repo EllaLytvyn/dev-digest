@@ -17,3 +17,4 @@ Search `reviewer-core/docs/`, `reviewer-core/specs/`, `reviewer-core/INSIGHTS.md
 - Pipeline overview → read `reviewer-core/README.md`
 - Deep-dives → `reviewer-core/docs/` · specs → `reviewer-core/specs/` · findings → `reviewer-core/INSIGHTS.md`
 - Finding/output schemas → invoke skill `zod`
+- Purity / layering (what may be imported, the `src/llm/` exception) → invoke skill `onion-architecture`

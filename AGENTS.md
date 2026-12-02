@@ -14,7 +14,10 @@ After a meaningful session, run `/engineering-insights` to update the module's I
 ## Conventions (not obvious from code)
 - NOT a monorepo workspace — each package has its own package.json/lockfile; run `pnpm install`
   per package. Cross-package code is shared via tsconfig path aliases.
-- Use pnpm 10 (pnpm 12 fails on ignored build scripts).
+- Use pnpm 10 (pnpm 12 fails on ignored build scripts) in `server/` and `client/`.
+  `reviewer-core/` and `e2e/` use **npm** (`package-lock.json`, `npm ci`) — CI relies on that.
+- `@devdigest/shared` is two copies (`server/` + `client/src/vendor/shared`); edit both identically —
+  `./scripts/check-shared-sync.sh` (CI `shared-sync.yml`) fails on drift.
 - ESM: relative imports carry the `.js` extension.
 - Project path contains spaces — never compare `import.meta.url` to `file://${argv[1]}`;
   use `pathToFileURL(argv[1]).href`.
@@ -36,3 +39,4 @@ After a meaningful session, run `/engineering-insights` to update the module's I
 - Secrets, auth, input handling, untrusted PR content → invoke skill `security`
 - Writing a diagram in any docs/ → invoke skill `mermaid-diagram`
 - Discovered a gotcha / dead end / quirk → invoke skill `engineering-insights`
+- Before opening a PR → the user runs `/pr-self-review` (manual only; one critical = do not open/merge)

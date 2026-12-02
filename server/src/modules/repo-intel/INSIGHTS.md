@@ -11,6 +11,9 @@ Entry: `### YYYY-MM-DD · title` → do X instead of Y — why · evidence: path
 ## Codebase Patterns
 <!-- non-default conventions, architecture decisions + their reason -->
 
+### 2026-12-02 · Persist symbols with the atomic replace methods
+Write a (re-)index through `replaceAllSymbols` (full) / `replaceSymbolsForFiles` (incremental), not `deleteAllForRepo` + `insertSymbols` — the pair ran as separate statements, so a failing insert wiped the previous index and readers saw it empty mid-reindex. The pipeline test stub must implement both methods. Evidence: `repository.ts` (`replaceAllSymbols`), `pipeline/full.ts`, `test/indexer-pipeline.test.ts` (`makeRepoStub`).
+
 ## Tool & Library Notes
 <!-- dependency quirks -->
 
