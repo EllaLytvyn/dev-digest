@@ -17,5 +17,13 @@
     "title": "No repo selected",
     "body": "This repository isn't in your workspace — it may have been removed, or the link is stale. Add a repo or pick another from the switcher to get started.",
     "cta": "Add repository"
+  },
+  "errorPage": {
+    "body": "This page hit an unexpected error. Try again, or go back to your pull requests."
+  },
+  "notFound": {
+    "title": "Page not found",
+    "body": "There is nothing at this address — the link may be stale or mistyped.",
+    "cta": "Go to DevDigest"
   }
 }
