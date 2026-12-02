@@ -4,7 +4,8 @@ import type { Finding, UnifiedDiff } from '@devdigest/shared';
  * Citation grounding — the mandatory mechanical gate for diff-findings.
  *
  * A diff-finding is kept ONLY if its [start_line, end_line] range intersects a
- * real hunk in the unified diff for the same file. Findings that fail are
+ * real hunk in the unified diff for the same file and spans at most
+ * MAX_FINDING_SPAN_LINES lines. Findings that fail are
  * dropped (the model "hallucinated" a location).
  *
  * EXCEPTION: findings from full-file scanners (hooks / blast / onboarding) are
@@ -14,6 +15,14 @@ import type { Finding, UnifiedDiff } from '@devdigest/shared';
  */
 
 const FULL_FILE_KINDS = new Set(['secret_leak', 'lethal_trifecta', 'phantom', 'hook']);
+
+/**
+ * Widest [start_line, end_line] span a diff-finding may cite. A range that
+ * touches one hunk line would otherwise always pass (e.g. 1–5000), so the
+ * gate would not check the location at all. Generous on purpose: a finding
+ * about a whole function still fits.
+ */
+export const MAX_FINDING_SPAN_LINES = 300;
 
 export interface GroundingResult {
   kept: Finding[];
@@ -41,8 +50,13 @@ export function buildLineIndex(diff: UnifiedDiff): Map<string, Set<number>> {
 function rangeIntersects(lines: Set<number>, start: number, end: number): boolean {
   const lo = Math.min(start, end);
   const hi = Math.max(start, end);
-  for (let n = lo; n <= hi; n++) if (lines.has(n)) return true;
+  // Walk the (small) set of diff lines, not the (possibly huge) cited range.
+  for (const n of lines) if (n >= lo && n <= hi) return true;
   return false;
+}
+
+function spanOf(start: number, end: number): number {
+  return Math.abs(end - start) + 1;
 }
 
 /**
@@ -66,6 +80,15 @@ export function groundFindings(findings: Finding[], diff: UnifiedDiff): Groundin
     if (isFullFile) {
       // full-file scanners only need the file to be in the diff
       kept.push(finding);
+      continue;
+    }
+
+    const span = spanOf(finding.start_line, finding.end_line);
+    if (span > MAX_FINDING_SPAN_LINES) {
+      dropped.push({
+        finding,
+        reason: `lines ${finding.start_line}-${finding.end_line} span ${span} lines (max ${MAX_FINDING_SPAN_LINES}) — not a precise location`,
+      });
       continue;
     }
 
