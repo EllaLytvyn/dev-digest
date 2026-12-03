@@ -56,6 +56,15 @@ Supersedes the Open Question on the RunBus leak. Expect `buffer(runId)` to be em
 ### 2026-12-02 · Fire-and-forget promises must be marked `void`
 Await a promise, `.catch` it, or write `void promise` when dropping it is deliberate — `pnpm lint` (typescript-eslint `no-floating-promises`, type-aware) fails CI on an unmarked one. Layering stays with dependency-cruiser, not ESLint. Evidence: `server/eslint.config.mjs`, `src/server.ts` (`void main()`), `.github/workflows/server-unit.yml` (lint step).
 
+### 2026-12-03 · @devdigest/shared copies still drift; no CI sync check
+Supersedes: the entry that says CI `shared-sync.yml` fails on drift — the reconciliation and the check were reverted (contract changes need coordination). Edit both copies identically and compare with `diff -rq server/src/vendor/shared client/src/vendor/shared`; the client copy lags in `adapters.ts`, `eval-ci.ts`, `knowledge.ts`, `productionize.ts`. Evidence: `AGENTS.md` (shared copies), `docs/improvement-plan.md` (Відкат пункту #2).
+
+### 2026-12-03 · pr-self-review is SKILL.md + self-review.mjs + gate.mjs
+Supersedes: the session note that describes `routing.json` / `report.mjs`. Run `self-review.mjs scope → checks → record`; buckets are per changed surface (ui, backend, tests, infra), and `checks` keeps the deterministic rules (secrets, one-sided `@devdigest/shared`, edited/hand-written migrations, grown depcruise baseline) because the LLM pass skips vendor, migrations, `*.md` and data JSON. Evidence: `.claude/skills/pr-self-review/scripts/self-review.mjs` (`deterministic`), `SKILL.md`.
+
+### 2026-12-03 · pr-self-review follows the course layout (SKILL.md + routing.md + gate.md)
+Supersedes: "pr-self-review is SKILL.md + self-review.mjs + gate.mjs". Procedure in `SKILL.md`, scope and file→skill map in `routing.md`, checks/catalog/state in `gate.md`; the hook is `scripts/check-gate.sh` and both it and `scripts/checks.mjs` hash the diff via the one `scripts/diff-hash.sh`, writing/reading `.pr-self-review.json`. Evidence: `.claude/skills/pr-self-review/`, `.claude/settings.json` (PreToolUse).
+
 ## Tool & Library Notes
 <!-- dependency quirks -->
 

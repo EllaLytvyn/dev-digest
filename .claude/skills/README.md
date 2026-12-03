@@ -19,7 +19,7 @@ Reusable AI skills that provide specialized knowledge and workflows. Canonical l
 | [security](security/SKILL.md) | Full-stack | OWASP Top 10:2025, auth, injection, uploads, secrets |
 | [mermaid-diagram](mermaid-diagram/SKILL.md) | Shared | Mermaid diagrams in markdown (flowcharts, sequence, ERD, …) |
 | [engineering-insights](engineering-insights/SKILL.md) | Shared | Per-module INSIGHTS.md capture (append-only, 7 fixed sections) |
-| [pr-self-review](pr-self-review/SKILL.md) | Shared | Manual pre-PR gate: routes the local diff to the skills above, typecheck + boundary check, verified criticals → PASS / BLOCKED (read-only) |
+| [pr-self-review](pr-self-review/SKILL.md) | Shared | Manual pre-PR gate: checks (typecheck, lint, boundaries, unit tests), then one reviewer per changed surface with the skills above; verified criticals → PASS / BLOCKED (read-only) |
 
 ## What Are Skills?
 

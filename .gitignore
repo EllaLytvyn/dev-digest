@@ -18,6 +18,7 @@ coverage/
 *.log
 .devdigest/cache/
 .devdigest/self-review/
+.pr-self-review.json
 clones/
 playwright-report/
 test-results/
