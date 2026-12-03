@@ -1,6 +1,8 @@
 import type { CSSProperties } from "react";
 
-/** Co-located styles for SkillCard (mirrors AgentCard). */
+const oneLine: CSSProperties = { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" };
+
+/** Co-located styles for SkillCard. */
 export const s = {
   card: (active: boolean, enabled: boolean): CSSProperties => ({
     padding: 14,
@@ -11,27 +13,10 @@ export const s = {
     opacity: enabled ? 1 : 0.6,
     marginBottom: 10,
   }),
-  headerRow: { display: "flex", alignItems: "center", gap: 10 } satisfies CSSProperties,
-  iconBox: (color: string): CSSProperties => ({
-    width: 26,
-    height: 26,
-    borderRadius: 7,
-    background: "var(--bg-hover)",
-    color,
-    display: "grid",
-    placeItems: "center",
-    flexShrink: 0,
-  }),
-  name: {
-    fontSize: 13.5,
-    fontWeight: 600,
-    flex: 1,
-    minWidth: 0,
-    whiteSpace: "nowrap",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-  } satisfies CSSProperties,
-  toggle: { display: "inline-flex", alignItems: "center" } satisfies CSSProperties,
+  headerRow: { display: "flex", alignItems: "center", gap: 8 } satisfies CSSProperties,
+  name: { ...oneLine, fontSize: 14, fontWeight: 700, flex: 1, minWidth: 0 } satisfies CSSProperties,
+  type: { flexShrink: 0 } satisfies CSSProperties,
+  toggle: { display: "inline-flex", alignItems: "center", flexShrink: 0 } satisfies CSSProperties,
   srOnly: {
     position: "absolute",
     width: 1,
@@ -40,33 +25,25 @@ export const s = {
     clip: "rect(0 0 0 0)",
     whiteSpace: "nowrap",
   } satisfies CSSProperties,
-  description: {
-    fontSize: 13,
-    color: "var(--text-muted)",
-    margin: "8px 0",
-    lineHeight: 1.4,
-    whiteSpace: "nowrap",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-  } satisfies CSSProperties,
-  metaRow: { display: "flex", alignItems: "center", gap: 8 } satisfies CSSProperties,
-  source: {
+  delete: (busy: boolean): CSSProperties => ({
+    background: "none",
+    border: "none",
+    padding: 4,
     display: "inline-flex",
-    alignItems: "center",
-    gap: 5,
-    fontSize: 12,
+    flexShrink: 0,
     color: "var(--text-muted)",
-  } satisfies CSSProperties,
+    cursor: busy ? "not-allowed" : "pointer",
+    opacity: busy ? 0.5 : 1,
+  }),
+  description: { ...oneLine, fontSize: 13, color: "var(--text-secondary)", margin: "8px 0 6px", lineHeight: 1.4 } satisfies CSSProperties,
+  source: { fontSize: 12, color: "var(--text-muted)", marginBottom: 10 } satisfies CSSProperties,
   footer: {
     display: "flex",
     alignItems: "center",
-    gap: 6,
-    marginTop: 10,
-    paddingTop: 10,
-    borderTop: "1px solid var(--border)",
+    flexWrap: "wrap",
+    gap: 8,
     fontSize: 12,
-    color: "var(--text-secondary)",
+    color: "var(--text-muted)",
   } satisfies CSSProperties,
-  dot: { color: "var(--text-muted)" } satisfies CSSProperties,
-  rate: (color: string | undefined): CSSProperties => ({ color: color ?? "var(--text-secondary)", fontWeight: 600 }),
+  agents: { fontWeight: 500 } satisfies CSSProperties,
 } as const;

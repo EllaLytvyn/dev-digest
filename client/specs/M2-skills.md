@@ -55,10 +55,10 @@ Skills                       [+ Add Skill ▾]     ├ ✎ Create skill
 
 | # | Правило |
 |---|---|
-| L1 | `SkillCard`: іконка в кольорі типу, назва (mono), перемикач `enabled`, опис в один рядок з обрізанням, бейдж типу, мітка джерела, а під лінією — `N agents · X% pull · Y% accept`. |
+| L1 | `SkillCard` (оновлено за новим дизайном): назва, бейдж типу, перемикач `enabled` і кошик (видалення з підтвердженням) в одному рядку; опис в один рядок з обрізанням; `джерело · vN`; чип `N agents` і `X% pull freq`, `Y% accept`. |
 | L2 | Кольори типів: rubric — `--accent`, convention — `--ok`, security — `--crit`, custom — `--text-muted`. Мапа в `lib/skills.ts` з `satisfies Record<SkillType, …>`, тип — лише через `import type` (client INSIGHTS «Runtime imports from @devdigest/shared break the Next build»). |
-| L3 | Мітка джерела: `manual` → ✎ Manual, `extracted` → Extracted, `community` → 🌐 Community, `imported_file` / `imported_url` → ⇪ Imported. |
-| L4 | Accept rate забарвлюється за порогами `≥ 70%` — `--ok`, `50–69%` — `--warn`, `< 50%` — `--crit`, як `78% accept` в `AgentCard` дизайну. `null` → `— pull` / `— accept` без кольору (D10). |
+| L3 | Мітка джерела (без іконки): `manual` → Manual, `extracted` → Extracted, `community` → Community, `imported_file` / `imported_url` → Imported. |
+| L4 | Pull freq і accept на картці сірі, без порогів кольору. `null` → `— pull freq` / `— accept` (D10). |
 | L5 | Вимкнений скіл має приглушену картку (як вимкнений агент). Перемикач → `PUT { enabled }`, `stopPropagation`. |
 | L6 | Активна картка підсвічена; клік → `/skills/[id]?tab=<поточна вкладка>`. Пошук фільтрує за назвою й описом на клієнті. |
 | L7 | Порожній список: `EmptyState` «No skills yet» з діями «Create skill» / «Import from file». Завантаження — `Skeleton`, помилка — `ErrorState` з retry. |

@@ -27,9 +27,10 @@
   },
   "card": {
     "agents": "{count, plural, one {# agent} other {# agents}}",
-    "pull": "{rate} pull",
+    "pull": "{rate} pull freq",
     "accept": "{rate} accept",
-    "toggle": "Enable {name}"
+    "toggle": "Enable {name}",
+    "delete": "Delete {name}"
   },
   "editor": {
     "newTitle": "New skill",
