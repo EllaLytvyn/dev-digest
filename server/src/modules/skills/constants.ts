@@ -7,6 +7,7 @@ export const INITIAL_SKILL_VERSION = 1;
 export const INITIAL_VERSION_MESSAGE = {
   manual: 'Initial version',
   imported_file: 'Imported',
+  extracted: 'Extracted from conventions',
 } as const;
 
 /** Stats window: last N days of `agent_runs.ran_at`, status 'done' only. */

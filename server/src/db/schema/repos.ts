@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, timestamp, uniqueIndex, index } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, text, timestamp, integer, uniqueIndex, index } from 'drizzle-orm/pg-core';
 import { now } from './_shared';
 import { workspaces, users } from './core';
 
@@ -16,6 +16,9 @@ export const repos = pgTable(
     clonePath: text('clone_path'),
     lastPolledAt: timestamp('last_polled_at', { withTimezone: true }),
     createdBy: uuid('created_by').references(() => users.id),
+    /** Last finished conventions scan; null = never run. */
+    conventionsScannedAt: timestamp('conventions_scanned_at', { withTimezone: true }),
+    conventionsSampleFiles: integer('conventions_sample_files'),
     createdAt: now(),
   },
   (t) => ({

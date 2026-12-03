@@ -22,6 +22,7 @@ export interface InsertSkill {
   source: SkillSource;
   body: string;
   enabled: boolean;
+  evidenceFiles?: string[] | null;
   versionMessage: string | null;
 }
 
@@ -105,6 +106,7 @@ export class SkillsRepository {
           source: values.source,
           body: values.body,
           enabled: values.enabled,
+          evidenceFiles: values.evidenceFiles ?? null,
           version: INITIAL_SKILL_VERSION,
         })
         .returning();

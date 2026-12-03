@@ -155,7 +155,11 @@ export type SkillInput = z.infer<typeof SkillInput>;
 
 /** POST /skills body. Imported skills are forced to enabled=false server-side. */
 export const SkillCreate = SkillInput.extend({
-  source: z.enum(['manual', 'imported_file']).optional(),
+  source: z.enum(['manual', 'imported_file', 'extracted']).optional(),
+  /** Honoured only for source 'extracted' (default false); other sources keep their own rule. */
+  enabled: z.boolean().optional(),
+  /** Repo-relative evidence paths, stored only for source 'extracted'. */
+  evidence_files: z.array(z.string().min(1).max(500)).max(100).optional(),
   /** Message of the v1 snapshot; server defaults it when absent. */
   version_message: z.string().trim().max(200).optional(),
 });
@@ -239,8 +243,65 @@ export const ConventionCandidate = z.object({
   evidence_snippet: z.string(),
   confidence: z.number().min(0).max(1),
   accepted: z.boolean(),
+  /** Never true together with `accepted`; both false = not decided yet. */
+  rejected: z.boolean().optional(),
+  category: z.string().nullish(),
+  /** 1-based lines of the snippet in `evidence_path`, located by code at scan time. */
+  evidence_start_line: z.number().int().positive().nullish(),
+  evidence_end_line: z.number().int().positive().nullish(),
+  /** Commit those lines refer to; null when the clone had no readable HEAD. */
+  evidence_sha: z.string().nullish(),
 });
 export type ConventionCandidate = z.infer<typeof ConventionCandidate>;
+
+/** The last finished scan of a repo. */
+export const ConventionScan = z.object({
+  scanned_at: z.string(),
+  /** Source files sampled by code (config files are not counted). */
+  sample_files: z.number().int(),
+});
+export type ConventionScan = z.infer<typeof ConventionScan>;
+
+/** GET /repos/:id/conventions. `scan: null` = extraction was never run. */
+export const ConventionsView = z.object({
+  candidates: z.array(ConventionCandidate),
+  scan: ConventionScan.nullable(),
+});
+export type ConventionsView = z.infer<typeof ConventionsView>;
+
+/** POST /repos/:id/conventions/extract. */
+export const ConventionsExtractResult = ConventionsView.extend({
+  /** Candidates code dropped because their evidence is not in the sampled files. */
+  dropped: z.number().int(),
+});
+export type ConventionsExtractResult = z.infer<typeof ConventionsExtractResult>;
+
+export const ConventionDecision = z.enum(['accepted', 'rejected', 'pending']);
+export type ConventionDecision = z.infer<typeof ConventionDecision>;
+
+/** PATCH /conventions/:id body. */
+export const ConventionPatch = z.object({
+  decision: ConventionDecision.optional(),
+  rule: z.string().trim().min(1).max(500).optional(),
+});
+export type ConventionPatch = z.infer<typeof ConventionPatch>;
+
+/** POST /repos/:id/conventions/skill-draft body. No ids = every accepted candidate. */
+export const ConventionSkillDraftRequest = z.object({
+  ids: z.array(z.string().uuid()).min(1).max(200).optional(),
+});
+export type ConventionSkillDraftRequest = z.infer<typeof ConventionSkillDraftRequest>;
+
+/** Merged from ACCEPTED candidates only. Saves nothing — the client POSTs /skills. */
+export const ConventionSkillDraft = z.object({
+  name: z.string(),
+  description: z.string(),
+  body: z.string(),
+  evidence_files: z.array(z.string()),
+  /** Accepted candidates the body was built from. */
+  ids: z.array(z.string()),
+});
+export type ConventionSkillDraft = z.infer<typeof ConventionSkillDraft>;
 
 // ---- Agents ----
 // 'openrouter' routes through the OpenAI-compatible API (OpenAIProvider with a
