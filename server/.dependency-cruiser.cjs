@@ -10,7 +10,7 @@
  */
 
 const SDKS =
-  'node_modules/(octokit|@octokit|simple-git|openai|@anthropic-ai|@ast-grep|@vscode/ripgrep|js-tiktoken|dependency-cruiser|graphology)';
+  'node_modules/(octokit|@octokit|simple-git|openai|@anthropic-ai|@ast-grep|@vscode/ripgrep|js-tiktoken|dependency-cruiser|graphology|fflate)';
 const DRIZZLE = 'node_modules/(drizzle-orm|postgres)/';
 const HTTP = 'node_modules/(fastify|@fastify|fastify-plugin|fastify-sse-v2|fastify-type-provider-zod)/';
 const TESTS = '\\.test\\.ts$|^src/adapters/mocks\\.ts$|^(src|\\.\\./reviewer-core/src)/.*/__tests__/';
