@@ -48,9 +48,12 @@ pnpm exec tsx scripts/fixture-test-quality-pr.ts
 скидає `last_reviewed_sha`, тож PR знову стає «Needs review». Старі прогони не видаляються.
 Скрипт друкує посилання виду `http://localhost:3000/repos/<repoId>/pulls/9001`.
 
-## 2. Створити агента Test Quality Reviewer
+## 2. Агент Test Quality Reviewer
 
-**Agents → Add Agent → Create from scratch:**
+Агента вже створив `pnpm db:seed`, разом із чотирма прив'язаними скілами. Якщо його немає,
+запустіть `pnpm db:seed` у `server/`. Повторний запуск нічого не перезаписує.
+
+Щоб створити такого самого агента вручну: **Agents → Add Agent → Create from scratch**.
 
 | Поле | Значення |
 |---|---|
@@ -66,19 +69,23 @@ pnpm exec tsx scripts/fixture-test-quality-pr.ts
 дефолтний `v4-flash`. Тому різниця між прогонами A і B — це ефект скілів, а не шум
 моделі. Хочете еталон — повторіть B на `anthropic/claude-sonnet-4.6`.
 
-**Скіли поки не прив'язуйте:** прогін A має бути без них.
+**Перед прогоном A зніміть усі галочки** на вкладці **Skills** агента: перший прогін має бути без скілів.
 
 ## 3. Створити три скіли вручну
+
+> Усі чотири скіли вже є після `pnpm db:seed`. Щоб пройти створення й імпорт самостійно,
+> спершу видаліть ці скіли на сторінці **Skills**, а після створення прив'яжіть їх до агента
+> знову. Назви не унікальні, тож без видалення з'являться дублікати.
 
 **Skills → Add Skill → Create skill.** Для кожного з файлів
 [`uncovered-branches.md`](./uncovered-branches.md), [`over-mocking.md`](./over-mocking.md),
 [`flaky-tests.md`](./flaky-tests.md) скопіюйте Name, Type, Description і тіло з блоку
-`markdown` → **Save**.
+`markdown` → **Create skill**.
 
 Перевірте:
 - скіл одразу **увімкнений**, `v1`, джерело `✎ Manual`;
-- на вкладці **Preview** видно рівно той текст, що піде в промпт: `### uncovered-branches`,
-  потім опис, потім тіло;
+- на вкладці **Preview** видно оформлене тіло скіла; у промпт перед ним підуть ще
+  `### uncovered-branches` і опис (точний блок видно в трасі прогону);
 - лічильник токенів у шапці редактора тіла: ~N до збереження, точне число після.
 
 > Опис — це «інтерфейс» скіла: модель бачить його першим рядком. Пишіть його як наказ
@@ -112,7 +119,7 @@ pnpm exec tsx scripts/fixture-test-quality-pr.ts
 - Percentages: `0`, `100`, `101` (just above the max) and a negative value such as `-1`.
 ```
 
-У полі **What changed?** напишіть `Added percentage boundaries` → **Save**.
+Під тілом у полі **Version message (optional)** напишіть `Added percentage boundaries` → **Save**.
 
 На вкладці **Versions** має бути:
 - `v2 · Added percentage boundaries · ● Current`;
@@ -130,7 +137,7 @@ Test Quality Reviewer (або в редакторі агента **Run on a PR�
 
 ### Прогін A — без скілів
 
-У агента на вкладці **Skills** нічого не позначено. Очікування: загальні зауваження
+Зніміть усі галочки на вкладці **Skills** агента (після seed там чотири). Очікування: загальні зауваження
 на кшталт «тестів мало». Гілку `pct > 100` і межі (`0`, `100`, від'ємне значення)
 агент пропускає або називає розмито. Лог: `Skills: none attached`.
 
@@ -138,7 +145,7 @@ Test Quality Reviewer (або в редакторі агента **Run on a PR�
 
 Агент → вкладка **Skills** → позначте `uncovered-branches` і `edge-cases`
 (порядок: `uncovered-branches` першим; перетягування або `Alt+↑/↓`). Лічильник
-показує `2 of 4 enabled`. Запустіть знову.
+показує `2 of 10 enabled`. Запустіть знову.
 
 Очікування:
 - знахідка на `src/pricing/discount.ts:9` (`if (pct > 100)`): throw-гілку не перевіряє
@@ -160,7 +167,7 @@ Test Quality Reviewer (або в редакторі агента **Run on a PR�
 ### Прогін C — вимкнути `edge-cases`
 
 На сторінці **Skills** вимкніть перемикач на картці `edge-cases` (зв'язок з агентом
-лишається). У вкладці **Skills** агента біля нього з'явиться бейдж **off globally**.
+лишається). У вкладці **Skills** агента біля нього з'явиться напис-посилання **Disabled — turn on in Skills**.
 Запустіть утретє.
 
 Очікування:
@@ -200,7 +207,7 @@ Test Quality Reviewer (або в редакторі агента **Run on a PR�
 
 ## Чекліст здачі
 
-- [ ] Агент Test Quality Reviewer створений через UI, промпт з `docs/agent-prompts/`.
+- [ ] Агент Test Quality Reviewer є, промпт збігається з `docs/agent-prompts/`.
 - [ ] 3 скіли створені вручну (увімкнені, `v1`), `edge-cases` імпортований (спершу вимкнений).
 - [ ] `edge-cases` має `v2` з підписом у Versions.
 - [ ] Прогони A, B, C на PR #9001; для кожного записано знахідки й `tokens_in`.

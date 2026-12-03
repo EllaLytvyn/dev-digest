@@ -29,6 +29,9 @@ Build the upload in the page (`eval` with `DataTransfer` + a `change` event) ins
 ### 2026-12-03 · `wait --text` misses a heading that is on screen
 Wait for the text as rendered: a heading with CSS `text-transform: uppercase` matches only in upper case ("AGENTS USING THIS SKILL"), and `wait --url` takes a plain substring, not a glob. Evidence: `specs/08-skills.flow.json`.
 
+### 2026-12-03 · A running client on :3000 loses its API after e2e
+Run `./scripts/e2e.sh` from a copy of the repo (`cp -Rc`) while the user's `next dev` is up — both write `client/.next`, so the live pages get `localhost:3101` baked in and call a server that is already stopped; otherwise restart the client with a clean `.next`. Evidence: `grep -rl "localhost:3101" client/.next/static/chunks` / `client/src/lib/api.ts:5` (`API_BASE`).
+
 ## Session Notes
 <!-- ### YYYY-MM-DD — 2–3 sentence summary -->
 

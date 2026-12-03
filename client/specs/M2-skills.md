@@ -87,13 +87,16 @@ Skill body *
 │  2                                                                      │
 │  3 Evaluate the pull request against the following dimensions. …       │
 └─────────────────────────────────────────────────────────────────────────┘
-What changed? [Tightened scope rule; cap at 5 high-signal findings]  [Discard] [Save]
+Version message (optional)
+[Tightened scope rule; cap at 5 high-signal findings]
+What changed in this version?
+[Save] [Discard]
 ```
 
 | # | Правило |
 |---|---|
 | C1 | **Enabled** (праворуч у заголовку) застосовується одразу (`PUT { enabled }`) і версію не змінює. Це той самий стан, що й перемикач на картці. |
-| C2 | Name, Description, Type, Body — чернетка форми. **Save** → `PUT` лише зі зміненими полями + `version_message` з поля «What changed?» (необов'язкове, ≤ 200 символів). **Discard** скидає чернетку. Save неактивна, якщо змін немає або якесь обов'язкове поле порожнє. Опис обов'язковий (`SkillInput`), тому на ньому `*`, хоча на макеті зірочки немає. |
+| C2 | Name, Description, Type, Body — чернетка форми. **Save** → `PUT` лише зі зміненими полями + `version_message` з поля «Version message (optional)» (видно завжди; сам підпис без інших змін теж можна зберегти — буде нова версія з тим самим тілом; необов'язкове, ≤ 200 символів). **Discard** скидає чернетку. Save неактивна, якщо змін немає або якесь обов'язкове поле порожнє. Опис обов'язковий (`SkillInput`), тому на ньому `*`, хоча на макеті зірочки немає. |
 | C3 | Підказка під Description: **«Write it as a directive — this is the skill's interface. E.g. "Flag new branches that no test exercises."»** |
 | C4 | **Редактор тіла** — компонент `CodeTextarea`: `<textarea>` моноширинним шрифтом із колонкою номерів рядків, яка синхронно прокручується. Без підсвітки синтаксису й без нової залежності. Шапка: іконка файлу, `<name>.md`, бейдж **unsaved**, коли тіло змінене, праворуч — токени. |
 | C5 | **Токени:** для збереженого тіла — `body_tokens` з сервера (`166 tokens`); для зміненого — `~N tokens`, де `N = ceil(chars / 4)`. Знак `~` чесно позначає оцінку. |
@@ -105,7 +108,7 @@ What changed? [Tightened scope rule; cap at 5 high-signal findings]  [Discard] [
 ## 6. Вкладка Preview
 
 - Заголовок «Preview», підзаголовок **«Rendered as the reviewing agent receives it.»**
-- Вміст — `<Markdown>` від **точного** блоку промпту: `### name` → опис → тіло. Для цього є хелпер `renderSkillBlock` у `lib/skills.ts`, дзеркальний до серверного `renderSkill`; тест звіряє обидва на спільному прикладі (server AC-S14).
+- Вміст, як на макеті, — **тіло** скіла, оформлене як документ (`<Markdown variant="document">`: заголовки, списки, блоки коду). Якщо тіло не починається із заголовка, заголовком стає назва скіла (`previewDocument` у `lib/skills.ts`). Під карткою — примітка, що агент отримує ще й назву та опис.
 - Якщо скіл вимкнений — примітка «Disabled — this block is not injected into any prompt.»
 - Показується збережена версія, а не чернетка Config.
 
@@ -180,7 +183,7 @@ Every save snapshots the body so eval runs stay reproducible against the exact t
 Skills  [3 of 6 enabled]                                   [🔍 Filter skills…]
 Order matters — earlier skills appear earlier in the assembled prompt. Drag to reorder.
 ┌ ≡ [✓] pr-quality-rubric                                          [rubric]   ┐
-┌ ≡ [✓] phantom-api-gate                       [off globally]      [security] ┐
+┌ ≡ [✓] phantom-api-gate                       [Disabled — turn on in Skills] [security] ┐
 ┌   [ ] no-then-chains                                             [convention]┐
 ```
 
@@ -190,7 +193,7 @@ Order matters — earlier skills appear earlier in the assembled prompt. Drag to
 | T2 | Чекбокс = прив'язка. Кожна зміна → `POST /agents/:id/skills { skill_ids }` з усім упорядкованим набором. |
 | T3 | Перетягування — лише серед прив'язаних: нативний HTML5 DnD + `Alt+↑ / Alt+↓` на сфокусованому рядку. Після drop — той самий `POST`. |
 | T4 | `N of M enabled`: N — прив'язані з `enabled = true` (ті, що підуть у промпт), M — усі скіли воркспейсу. |
-| T5 | Прив'язаний, але глобально вимкнений скіл має бейдж **off globally** («Disabled on the Skills page — not injected»). Назва в рядку — посилання на `/skills/[id]`. |
+| T5 | Прив'язаний, але глобально вимкнений скіл має напис-посилання **Disabled — turn on in Skills** на Config цього скіла. Назва в рядку — посилання на `/skills/[id]`. |
 | T6 | Поки активний фільтр, перетягування вимкнене. |
 | T7 | Оптимістичне оновлення з відкатом при помилці. Інвалідуються `agentSkills(id)`, `agents()`, `skills()`. |
 | T8 | Скілів немає → `EmptyState` з посиланням на `/skills`. |
@@ -208,7 +211,7 @@ Order matters — earlier skills appear earlier in the assembled prompt. Drag to
 - `lib/hooks/keys.ts`: `skills()`, `skill(id)`, `skillVersions(id)`, `skillStats(id)`, `agentSkills(agentId)`.
   - Збереження або restore інвалідує `skill`, `skillVersions`, `skills`.
   - Перемикач `enabled` інвалідує `skill`, `skills`, `agentSkills(*)`.
-- `lib/skills.ts` (чисті функції, з тестами): `SKILL_TYPE_COLOR`, `SOURCE_LABEL`, `acceptColor`, `renderSkillBlock`, `approxTokens`, `lineDiff`, `orderForAgentTab`.
+- `lib/skills.ts` (чисті функції, з тестами): `SKILL_TYPE_COLOR`, `SOURCE_LABEL`, `acceptColor`, `previewDocument`, `approxTokens`, `lineDiff`, `orderForAgentTab`.
 - Структура за скілом `frontend-ui-architecture`, зразок — `app/agents/`:
   ```
   app/skills/page.tsx · app/skills/new/page.tsx · app/skills/[id]/page.tsx
@@ -224,14 +227,14 @@ Order matters — earlier skills appear earlier in the assembled prompt. Drag to
 
 - [ ] **AC-C1** `/skills`: картки з типом, джерелом, `N agents · X% pull · Y% accept`; `null` → «—». Перемикач змінює `enabled` і не відкриває скіл.
 - [ ] **AC-C2** Клік по картці відкриває редактор; вкладка зберігається в `?tab=` і переживає перезавантаження.
-- [ ] **AC-C3** Config: зміна тіла показує **unsaved** і `~N tokens`; Save з «What changed?» → чип `v{n+1}`, токени знову без `~`. Discard повертає збережене.
+- [ ] **AC-C3** Config: зміна тіла показує **unsaved** і `~N tokens`; Save з «Version message» → чип `v{n+1}`, токени знову без `~`. Discard повертає збережене.
 - [ ] **AC-C4** Без опису зберегти не можна; підказка про директивний опис видна.
-- [ ] **AC-C5** Preview показує `### name`, опис і тіло так само, як блок у трасі прогону.
+- [ ] **AC-C5** Preview показує збережене тіло як оформлений документ і примітку, що агент отримує ще назву й опис.
 - [ ] **AC-C6** Stats: плитки, список агентів з Open, донат у кількостях без `$`, рядок про кореляцію; порожній стан без прогонів.
 - [ ] **AC-C7** Versions: список з Current; Diff показує додані й видалені рядки; Restore створює нову версію, старі не зникають.
 - [ ] **AC-C8** Evals і Run on evals видні, але неактивні, з tooltip L06.
 - [ ] **AC-C9** Import `.md` / `.zip` → прев'ю з ignored files → Save → вимкнений скіл з банером C7. Закриття прев'ю нічого не створює.
-- [ ] **AC-C10** Вкладка Skills агента: прив'язка, перетягування й `Alt+↑/↓` змінюють порядок, і він переживає перезавантаження; `N of M enabled`; off globally.
+- [ ] **AC-C10** Вкладка Skills агента: прив'язка, перетягування й `Alt+↑/↓` змінюють порядок, і він переживає перезавантаження; `N of M enabled`; напис «Disabled — turn on in Skills».
 - [ ] **AC-C11** `AgentCard` показує `N skills`, і число оновлюється без перезавантаження.
 - [ ] **AC-C12** Траса прогону зі скілами показує `~N tokens` на блоці Skills; стара траса не ламається.
 - [ ] **AC-C13** Тіло з `<script>`, `<img src=…>`, `javascript:` у Preview / Import / Diff рендериться інертно (diff — як текст).
@@ -240,7 +243,7 @@ Order matters — earlier skills appear earlier in the assembled prompt. Drag to
 ## 14. Тести і перевірка
 
 - RTL + Vitest з мокнутим `fetch` (скіл `react-testing-library`):
-  - `lib/skills.ts`: `lineDiff`, `renderSkillBlock` (спільний приклад із сервером), `orderForAgentTab`, `acceptColor`;
+  - `lib/skills.ts`: `lineDiff`, `previewDocument`, `orderForAgentTab`, `acceptColor`;
   - `ConfigTab`: unsaved, `~` токени, Save з `version_message`, Discard;
   - `VersionsTab`: Current, confirm Restore → `POST`;
   - `StatsTab`: `null`-стани, без `$`;

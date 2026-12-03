@@ -74,6 +74,9 @@ Supersedes: "RunBus: complete() can run before the runner stops" (it said the fl
 ### 2026-12-03 · agent_run_skills rows exist for failed and cancelled runs too
 Filter `agent_runs.status = 'done'` in every query over `agent_run_skills` — the executor writes the rows before the model call, so unfinished runs have them as well. Evidence: `src/modules/reviews/run-executor.ts` (`recordRunSkills` call), `src/modules/skills/repository.ts` (`inWindow`).
 
+### 2026-12-03 · Delete-then-insert replace races on the primary key
+Lock the parent row (`.for('no key update')`) before a delete+insert replace of link rows — a transaction alone is not enough: two overlapping `setSkills` calls both insert the same rows and one fails. Evidence: `src/modules/agents/repository.ts` (`setSkills`) / `test/agents-skills.it.test.ts` ("parallel saves").
+
 ## Tool & Library Notes
 <!-- dependency quirks -->
 
@@ -94,6 +97,9 @@ Run the tests (or a temporary tsconfig that extends this one) after editing `tes
 
 ### 2026-12-03 · fflate unzipSync: put every zip limit in `filter`
 Check entry count and sizes inside the `filter` callback — it sees every central-directory entry before anything is inflated, and a wanted entry is inflated into a buffer of exactly `originalSize`, so the check also bounds memory. Evidence: `src/adapters/archive/index.ts` (`readZip`), `test/archive-adapter.test.ts`.
+
+### 2026-12-03 · Drizzle throws "No values to set" on an empty update
+Return early when every optional field of a patch is absent — `.set({})` throws and the route answers 500. Evidence: `src/modules/skills/repository.ts` (`update`) / "No values to set".
 
 ## Recurring Errors & Fixes
 <!-- error → cause → fix -->
