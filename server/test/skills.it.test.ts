@@ -230,6 +230,21 @@ d('M2 skills API (Testcontainers pg)', () => {
     expect(v[0]!.message).toBeNull();
   });
 
+  it('AC-S3: a version message alone saves a new version with the same body; a blank one does not', async () => {
+    const skill = await createSkill();
+    const put = (version_message: string) =>
+      app.inject({ method: 'PUT', url: `/skills/${skill.id}`, payload: { version_message } });
+
+    expect((await put('test_message')).json().version).toBe(2);
+    const blank = await put('   ');
+    expect(blank.statusCode, blank.body).toBe(200);
+    expect(blank.json().version).toBe(2);
+
+    const v = await versions(skill.id);
+    expect(v.map((x) => x.version)).toEqual([2, 1]);
+    expect(v[0]).toMatchObject({ body: v[1]!.body, message: 'test_message' });
+  });
+
   it('AC-S3: concurrent edits each get their own version and snapshot', async () => {
     const skill = await createSkill();
     const bodies = ['b1', 'b2', 'b3', 'b4', 'b5'];

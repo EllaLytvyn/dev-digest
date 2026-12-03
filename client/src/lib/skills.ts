@@ -33,14 +33,10 @@ export function approxTokens(text: string): number {
   return Math.ceil(text.length / 4);
 }
 
-/**
- * The exact block a skill contributes to the prompt's "## Skills / rules"
- * section. MUST mirror server `renderSkill` (server/src/modules/reviews/helpers.ts):
- * `### name`, the description (omitted when blank), a blank line, the body.
- */
-export function renderSkillBlock(skill: { name: string; description: string; body: string }): string {
-  const description = skill.description.trim();
-  return [`### ${skill.name.trim()}`, ...(description ? [description] : []), "", skill.body.trim()].join("\n");
+/** What the Preview tab shows: the body, titled with the skill name when it has no heading of its own. */
+export function previewDocument(skill: { name: string; body: string }): string {
+  const body = skill.body.trim();
+  return /^#{1,6}\s/.test(body) ? body : `# ${skill.name.trim()}\n\n${body}`;
 }
 
 // ---- rates (pull frequency / accept rate) ------------------------------------

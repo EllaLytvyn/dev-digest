@@ -5,6 +5,10 @@ import type { CSSProperties } from "react";
 const FONT_SIZE = 13;
 const LINE_HEIGHT = 20;
 const PAD_Y = 12;
+const GUTTER_PAD_LEFT = 12;
+const GUTTER_PAD_RIGHT = 10;
+/** The textarea's horizontal scrollbar lets it scroll further than the gutter; this makes up for it. */
+const SCROLLBAR_ROOM = 24;
 
 export const s = {
   frame: {
@@ -24,17 +28,27 @@ export const s = {
     color: "var(--text-secondary)",
   } satisfies CSSProperties,
   body: { display: "flex", alignItems: "stretch" } satisfies CSSProperties,
-  gutter: {
+  /** Holds the gutter's width. The gutter itself is absolute, so a long text never
+   *  stretches the row past the textarea (it would stop scrolling in sync). */
+  gutterSlot: (digits: number): CSSProperties => ({
+    position: "relative",
     flexShrink: 0,
+    boxSizing: "border-box",
+    width: `calc(${digits}ch + ${GUTTER_PAD_LEFT + GUTTER_PAD_RIGHT + 1}px)`,
+    fontSize: FONT_SIZE,
+    borderRight: "1px solid var(--border)",
+    background: "var(--bg-surface)",
+  }),
+  gutter: {
+    position: "absolute",
+    inset: 0,
     overflow: "hidden",
-    padding: `${PAD_Y}px 10px ${PAD_Y}px 12px`,
+    padding: `${PAD_Y}px ${GUTTER_PAD_RIGHT}px ${PAD_Y + SCROLLBAR_ROOM}px ${GUTTER_PAD_LEFT}px`,
     textAlign: "right",
     userSelect: "none",
     fontSize: FONT_SIZE,
     lineHeight: `${LINE_HEIGHT}px`,
     color: "var(--text-muted)",
-    borderRight: "1px solid var(--border)",
-    background: "var(--bg-surface)",
     whiteSpace: "pre",
   } satisfies CSSProperties,
   textarea: (rows: number): CSSProperties => ({

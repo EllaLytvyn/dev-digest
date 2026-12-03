@@ -16,10 +16,11 @@ export const s = {
     marginBottom: 16,
   } satisfies CSSProperties,
   block: {
-    padding: "18px 22px",
+    padding: "22px 24px",
     borderRadius: 8,
     border: "1px solid var(--border)",
     background: "var(--bg-elevated)",
     fontSize: 14,
   } satisfies CSSProperties,
+  footnote: { fontSize: 12, color: "var(--text-muted)", marginTop: 10 } satisfies CSSProperties,
 } as const;

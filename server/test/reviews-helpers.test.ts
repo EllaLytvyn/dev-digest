@@ -46,16 +46,4 @@ describe('renderSkill', () => {
   it('omits an empty description line', () => {
     expect(renderSkill({ name: 'x', description: '  ', body: 'body' })).toBe('### x\n\nbody');
   });
-
-  // AC-S14 — the SHARED example: client/src mirrors renderSkill for the Preview
-  // tab and asserts the identical string, so the two formats cannot drift.
-  it('matches the shared server/client Preview example', () => {
-    expect(
-      renderSkill({
-        name: 'edge-cases',
-        description: 'Flag happy-path-only tests.',
-        body: '# Rule\nCheck 0, 1 and max.',
-      }),
-    ).toBe('### edge-cases\nFlag happy-path-only tests.\n\n# Rule\nCheck 0, 1 and max.');
-  });
 });

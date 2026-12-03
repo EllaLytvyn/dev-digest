@@ -1,6 +1,6 @@
 /* ConfigTab — the skill's Configuration (§5). Enabled applies at once (C1); name,
-   description, type and body are a draft saved with an optional "What changed?"
-   message (C2) — only changed fields are sent, and a content change bumps the
+   description, type and body are a draft saved with an optional
+   version message (C2) — only changed fields are sent, and a content change bumps the
    version server-side. `skill = null` is /skills/new: POST with source 'manual'. */
 "use client";
 
@@ -42,14 +42,20 @@ export function ConfigTab({
   const [message, setMessage] = React.useState("");
   const draft: SkillFields = { ...saved, ...edits };
   const patch = changedFields(saved, draft);
-  const dirty = Object.keys(patch).length > 0;
+  const versionMessage = message.trim();
+  // A version message alone is worth saving: it makes a new version with the same body.
+  const dirty = Object.keys(patch).length > 0 || versionMessage !== "";
   const bodyDirty = patch.body !== undefined;
   const pending = save.isPending || create.isPending;
 
   const edit = <K extends keyof SkillFields>(field: K, value: SkillFields[K]) => {
     const next = { ...edits, [field]: value };
     setEdits(next);
-    onDirtyChange(Object.keys(changedFields(saved, { ...saved, ...next })).length > 0);
+    onDirtyChange(versionMessage !== "" || Object.keys(changedFields(saved, { ...saved, ...next })).length > 0);
+  };
+  const editMessage = (value: string) => {
+    setMessage(value);
+    onDirtyChange(value.trim() !== "" || Object.keys(patch).length > 0);
   };
   const reset = () => {
     setEdits({});
@@ -76,7 +82,6 @@ export function ConfigTab({
       );
       return;
     }
-    const versionMessage = message.trim();
     save.mutate(
       { id: skill.id, patch: { ...patch, ...(versionMessage ? { version_message: versionMessage } : {}) } },
       {
@@ -155,7 +160,7 @@ export function ConfigTab({
       <FormField label={t("config.type")}>
         <SelectInput value={draft.type} options={SKILL_TYPES} onChange={(v) => edit("type", v as SkillType)} />
       </FormField>
-      <FormField label={t("config.body")} required>
+      <FormField label={t("config.body")} required hint={skill ? t("config.bodyHint") : undefined}>
         <CodeTextarea
           aria-label={t("config.bodyLabel")}
           value={draft.body}
@@ -176,30 +181,29 @@ export function ConfigTab({
         />
       </FormField>
 
+      {skill && (
+        <FormField label={t("config.versionMessage")} hint={t("config.versionMessageHint")}>
+          <TextInput
+            aria-label={t("config.versionMessage")}
+            value={message}
+            maxLength={VERSION_MESSAGE_MAX}
+            placeholder={t("config.versionMessagePlaceholder")}
+            onChange={editMessage}
+          />
+        </FormField>
+      )}
+
       {error && (
         <div role="alert" style={s.error}>
           {error}
         </div>
       )}
       <div style={s.actions}>
-        {skill && (
-          <label style={s.message}>
-            <span style={s.messageLabel}>{t("config.whatChanged")}</span>
-            <div style={s.messageInput}>
-              <TextInput
-                value={message}
-                maxLength={VERSION_MESSAGE_MAX}
-                placeholder={t("config.whatChangedPlaceholder")}
-                onChange={setMessage}
-              />
-            </div>
-          </label>
-        )}
-        <Button kind="ghost" onClick={discard} disabled={!dirty || pending}>
-          {t("config.discard")}
-        </Button>
         <Button kind="primary" icon="Check" onClick={submit} disabled={!dirty || !isComplete(draft)} loading={pending}>
           {skill ? (pending ? t("config.saving") : t("config.save")) : pending ? t("config.creating") : t("config.create")}
+        </Button>
+        <Button kind="ghost" onClick={discard} disabled={!dirty || pending}>
+          {t("config.discard")}
         </Button>
       </div>
 

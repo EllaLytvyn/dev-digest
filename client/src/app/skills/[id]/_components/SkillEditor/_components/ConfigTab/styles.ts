@@ -35,9 +35,6 @@ export const s = {
     marginBottom: 12,
   } satisfies CSSProperties,
   actions: { display: "flex", alignItems: "center", gap: 10 } satisfies CSSProperties,
-  message: { flex: 1, display: "flex", alignItems: "center", gap: 10, minWidth: 0 } satisfies CSSProperties,
-  messageLabel: { fontSize: 13, fontWeight: 600, color: "var(--text-secondary)", whiteSpace: "nowrap" } satisfies CSSProperties,
-  messageInput: { flex: 1, minWidth: 0 } satisfies CSSProperties,
   dangerZone: {
     marginTop: 32,
     paddingTop: 20,

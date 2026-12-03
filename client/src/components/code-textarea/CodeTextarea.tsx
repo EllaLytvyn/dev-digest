@@ -4,7 +4,7 @@
 "use client";
 
 import React from "react";
-import { gutterText } from "./helpers";
+import { gutterText, lineCount } from "./helpers";
 import { s } from "./styles";
 
 export function CodeTextarea({
@@ -37,8 +37,10 @@ export function CodeTextarea({
     <div style={s.frame}>
       {header && <div style={s.header}>{header}</div>}
       <div style={s.body}>
-        <div ref={gutterRef} className="mono" style={s.gutter} aria-hidden="true" data-testid="code-gutter">
-          {gutterText(value)}
+        <div className="mono" style={s.gutterSlot(String(lineCount(value)).length)} aria-hidden="true">
+          <div ref={gutterRef} style={s.gutter} data-testid="code-gutter">
+            {gutterText(value)}
+          </div>
         </div>
         <textarea
           className="mono"

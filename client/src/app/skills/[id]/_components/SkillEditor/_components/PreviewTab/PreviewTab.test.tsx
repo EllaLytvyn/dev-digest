@@ -6,7 +6,7 @@ import { PreviewTab } from "./PreviewTab";
 afterEach(cleanup);
 
 describe("PreviewTab", () => {
-  it("renders the saved prompt block (### name, description, body) inertly", () => {
+  it("renders the saved body as a document, inertly", () => {
     renderWithProviders(
       <PreviewTab
         skill={makeSkill({
@@ -18,9 +18,10 @@ describe("PreviewTab", () => {
       />,
     );
     expect(screen.getByText(messages.preview.subtitle)).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 3, name: "edge-cases" })).toBeInTheDocument();
-    expect(screen.getByText("Flag happy-path-only tests.")).toBeInTheDocument();
+    expect(document.querySelector(".dd-md-doc")).not.toBeNull();
+    expect(screen.queryByRole("heading", { name: "edge-cases" })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "Rule" })).toBeInTheDocument();
+    expect(screen.getByText(messages.preview.footnote)).toBeInTheDocument();
     expect(screen.getByText(messages.preview.disabledNote)).toBeInTheDocument();
     // AC-C13: no script element, no javascript: href, images never loaded.
     expect(document.querySelector("script")).toBeNull();

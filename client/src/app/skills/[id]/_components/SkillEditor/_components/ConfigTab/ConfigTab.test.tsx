@@ -47,7 +47,7 @@ describe("ConfigTab", () => {
     fetchMock.mockResolvedValue(jsonResponse(makeSkill({ body: "new body", version: 6 })));
     renderWithProviders(<ConfigTab skill={makeSkill()} onDirtyChange={() => {}} />);
     fireEvent.change(body(), { target: { value: "new body" } });
-    fireEvent.change(screen.getByLabelText("What changed?"), { target: { value: "Shorter" } });
+    fireEvent.change(screen.getByLabelText("Version message (optional)"), { target: { value: "Shorter" } });
     fireEvent.click(button("Save"));
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
@@ -56,6 +56,23 @@ describe("ConfigTab", () => {
     expect(req.method).toBe("PUT");
     expect(req.json).toEqual({ body: "new body", version_message: "Shorter" });
     expect(await screen.findByText("Saved v6")).toBeInTheDocument();
+  });
+
+  it("saves a version message on its own", async () => {
+    fetchMock.mockResolvedValue(jsonResponse(makeSkill({ version: 6 })));
+    const onDirty = vi.fn();
+    renderWithProviders(<ConfigTab skill={makeSkill()} onDirtyChange={onDirty} />);
+    const field = screen.getByLabelText("Version message (optional)");
+    fireEvent.change(field, { target: { value: "   " } });
+    expect(button("Save")).toBeDisabled();
+
+    fireEvent.change(field, { target: { value: "test_message" } });
+    expect(onDirty).toHaveBeenLastCalledWith(true);
+    fireEvent.click(button("Save"));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(sent().json).toEqual({ version_message: "test_message" });
+    expect(await screen.findByText("Saved v6")).toBeInTheDocument();
+    expect(field).toHaveValue("");
   });
 
   it("cannot save without a description, and explains how to write one", () => {

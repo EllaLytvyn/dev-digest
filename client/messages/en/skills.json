@@ -62,8 +62,10 @@
     "unsaved": "unsaved",
     "tokens": "{count} tokens",
     "approxTokens": "~{count} tokens",
-    "whatChanged": "What changed?",
-    "whatChangedPlaceholder": "e.g. Tightened scope rule; cap at 5 high-signal findings",
+    "bodyHint": "Saving a change creates a new version.",
+    "versionMessage": "Version message (optional)",
+    "versionMessageHint": "What changed in this version?",
+    "versionMessagePlaceholder": "e.g. Tightened scope rule; cap at 5 high-signal findings",
     "discard": "Discard",
     "save": "Save",
     "saving": "Saving…",
@@ -79,6 +81,7 @@
   "preview": {
     "title": "Preview",
     "subtitle": "Rendered as the reviewing agent receives it.",
+    "footnote": "The agent also receives the skill name and description above this text.",
     "disabledNote": "Disabled — this block is not injected into any prompt."
   },
   "stats": {

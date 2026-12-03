@@ -6,7 +6,7 @@ import {
   formatRate,
   hasChanges,
   lineDiff,
-  renderSkillBlock,
+  previewDocument,
   type DiffLine,
 } from "./skills";
 
@@ -14,19 +14,10 @@ import {
 const show = (lines: DiffLine[]) =>
   lines.map((l) => (l.kind === "same" ? "  " : l.kind === "del" ? "- " : "+ ") + l.text);
 
-describe("renderSkillBlock", () => {
-  it("matches the server renderSkill on the shared example (AC-S14)", () => {
-    expect(
-      renderSkillBlock({
-        name: "edge-cases",
-        description: "Flag happy-path-only tests.",
-        body: "# Rule\nCheck 0, 1 and max.",
-      }),
-    ).toBe("### edge-cases\nFlag happy-path-only tests.\n\n# Rule\nCheck 0, 1 and max.");
-  });
-
-  it("omits a blank description", () => {
-    expect(renderSkillBlock({ name: "x", description: "  ", body: "b" })).toBe("### x\n\nb");
+describe("previewDocument", () => {
+  it("keeps a body that starts with a heading, and titles one that does not", () => {
+    expect(previewDocument({ name: "x", body: "# Rule\nCheck 0." })).toBe("# Rule\nCheck 0.");
+    expect(previewDocument({ name: " x ", body: "**Rule.** Check 0.\n" })).toBe("# x\n\n**Rule.** Check 0.");
   });
 });
 

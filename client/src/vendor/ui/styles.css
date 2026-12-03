@@ -291,3 +291,65 @@ p {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Markdown variant="document": the reset strips headings and lists, so restore them. */
+.dd-md-doc {
+  color: var(--text-secondary);
+}
+.dd-md-doc > * {
+  max-width: 68ch;
+}
+.dd-md-doc > *:first-child {
+  margin-top: 0;
+}
+.dd-md-doc h1,
+.dd-md-doc h2,
+.dd-md-doc h3,
+.dd-md-doc h4 {
+  color: var(--text-primary);
+  font-weight: 700;
+  line-height: 1.35;
+}
+.dd-md-doc h1 {
+  font-size: 1.4em;
+  margin: 0 0 10px;
+}
+.dd-md-doc h2 {
+  font-size: 1.15em;
+  margin: 20px 0 8px;
+}
+.dd-md-doc h3,
+.dd-md-doc h4 {
+  font-size: 1.05em;
+  margin: 18px 0 6px;
+}
+.dd-md-doc ul,
+.dd-md-doc ol {
+  margin: 0 0 14px;
+  padding-left: 22px;
+}
+.dd-md-doc ul {
+  list-style: disc;
+}
+.dd-md-doc ol {
+  list-style: decimal;
+}
+.dd-md-doc li {
+  margin: 4px 0;
+}
+.dd-md-doc pre {
+  max-width: none;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg-surface);
+  line-height: 1.55;
+}
+/* Beats the inline chip style Markdown.tsx puts on every <code>. */
+.dd-md-doc pre code {
+  padding: 0 !important;
+  background: none !important;
+  color: var(--text-primary) !important;
+}

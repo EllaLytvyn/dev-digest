@@ -67,7 +67,7 @@ export function PreviewStep({
       </FormField>
       <FormField label={t("import.body")}>
         <div style={p.bodyBox}>
-          <Markdown>{preview.body}</Markdown>
+          <Markdown variant="document">{preview.body}</Markdown>
         </div>
       </FormField>
       {preview.ignored_files.length > 0 && (

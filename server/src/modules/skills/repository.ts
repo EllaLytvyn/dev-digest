@@ -119,8 +119,8 @@ export class SkillsRepository {
   }
 
   /**
-   * Update a skill. A content change (name/description/type/body) bumps the
-   * version and snapshots the body; `enabled` alone does not. The row lock
+   * Update a skill. A content change (name/description/type/body) or a version
+   * message bumps the version and snapshots the body; `enabled` alone does not. The row lock
    * serializes concurrent edits (INSIGHTS "Read-then-write agent version bump").
    */
   async update(workspaceId: string, id: string, patch: UpdateSkill): Promise<SkillRow | undefined> {
@@ -132,22 +132,25 @@ export class SkillsRepository {
         .for('update');
       if (!existing) return undefined;
 
-      const contentChanged = isSkillContentChange(existing, patch);
+      const newVersion = patch.versionMessage !== null || isSkillContentChange(existing, patch);
       const nextVersion = existing.version + 1;
+      const changes = {
+        ...(patch.name !== undefined ? { name: patch.name } : {}),
+        ...(patch.description !== undefined ? { description: patch.description } : {}),
+        ...(patch.type !== undefined ? { type: patch.type } : {}),
+        ...(patch.body !== undefined ? { body: patch.body } : {}),
+        ...(patch.enabled !== undefined ? { enabled: patch.enabled } : {}),
+        ...(newVersion ? { version: nextVersion } : {}),
+      };
+      // Drizzle throws on an empty set(), e.g. for a blank version message alone.
+      if (Object.keys(changes).length === 0) return existing;
       const [row] = await tx
         .update(t.skills)
-        .set({
-          ...(patch.name !== undefined ? { name: patch.name } : {}),
-          ...(patch.description !== undefined ? { description: patch.description } : {}),
-          ...(patch.type !== undefined ? { type: patch.type } : {}),
-          ...(patch.body !== undefined ? { body: patch.body } : {}),
-          ...(patch.enabled !== undefined ? { enabled: patch.enabled } : {}),
-          ...(contentChanged ? { version: nextVersion } : {}),
-        })
+        .set(changes)
         .where(eq(t.skills.id, id))
         .returning();
 
-      if (contentChanged && row) {
+      if (newVersion && row) {
         await tx.insert(t.skillVersions).values({
           skillId: id,
           version: nextVersion,
