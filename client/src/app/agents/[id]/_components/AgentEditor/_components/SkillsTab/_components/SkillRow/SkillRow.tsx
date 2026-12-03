@@ -1,5 +1,5 @@
 /* SkillRow — one skill in the agent's Skills tab: ≡ handle, link checkbox,
-   name (→ /skills/[id]), "off globally" when linked but disabled, type badge.
+   name (→ /skills/[id]), a "Disabled — turn on in Skills" link when linked but disabled, type badge.
    Presentational: ordering and saving live in SkillsTab. */
 "use client";
 
@@ -72,9 +72,16 @@ export function SkillRow({
       </Link>
       <span style={s.badges}>
         {linked && !skill.enabled && (
-          <span title={t("skills.offGloballyTitle")}>
-            <Badge color="var(--text-muted)">{t("skills.offGlobally")}</Badge>
-          </span>
+          <Link
+            href={`/skills/${skill.id}?tab=config`}
+            title={t("skills.disabledTitle")}
+            aria-label={t("skills.disabledLinkLabel", { name: skill.name })}
+            style={s.disabledLink}
+          >
+            <Badge color="var(--warn)" bg="var(--warn-bg)" icon="AlertTriangle">
+              {t("skills.disabledLink")}
+            </Badge>
+          </Link>
         )}
         <Badge color={SKILL_TYPE_COLOR[skill.type]}>{skill.type}</Badge>
       </span>

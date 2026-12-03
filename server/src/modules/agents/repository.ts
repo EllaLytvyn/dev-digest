@@ -269,6 +269,13 @@ export class AgentsRepository {
   async setSkills(agentId: string, skillIds: string[]): Promise<void> {
     // Atomic replace: a failed insert must not leave the agent with no skills.
     await this.db.transaction(async (tx) => {
+      // Take turns per agent: two overlapping replaces would both insert the same
+      // rows and fail on the primary key (e.g. unticking skills quickly).
+      await tx
+        .select({ id: t.agents.id })
+        .from(t.agents)
+        .where(eq(t.agents.id, agentId))
+        .for('no key update');
       await tx.delete(t.agentSkills).where(eq(t.agentSkills.agentId, agentId));
       if (skillIds.length === 0) return;
       await tx

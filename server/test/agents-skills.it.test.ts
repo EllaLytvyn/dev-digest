@@ -188,6 +188,28 @@ d('agents ⇄ skills (M2)', () => {
     await app.close();
   });
 
+  it('parallel saves all succeed and leave exactly one of the sent sets', async () => {
+    const app = await makeApp();
+    const agent = await mkAgent(app, 'Parallel');
+    const ids: string[] = [];
+    for (let i = 0; i < 5; i++) ids.push((await mkSkill(workspaceId)).id);
+    // Unticking skills quickly: each save drops one more from the end.
+    const sets = [5, 4, 3, 2, 1].map((n) => ids.slice(0, n));
+    const save = (skill_ids: string[]) =>
+      app.inject({ method: 'POST', url: `/agents/${agent.id}/skills`, payload: { skill_ids } });
+    await save(ids);
+
+    for (let round = 0; round < 5; round++) {
+      const res = await Promise.all(sets.map(save));
+      expect(res.map((r) => r.statusCode), res.map((r) => r.body).join('\n')).toEqual(
+        sets.map(() => 200),
+      );
+      expect(sets).toContainEqual(await linkIds(app, agent.id));
+    }
+
+    await app.close();
+  });
+
   it('a valid reorder still works', async () => {
     const app = await makeApp();
     const agent = await mkAgent(app, 'Reorder');

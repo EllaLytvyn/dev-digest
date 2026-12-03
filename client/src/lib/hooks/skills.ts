@@ -131,6 +131,8 @@ export function usePreviewSkillImport() {
 export function useSetAgentSkills() {
   const qc = useQueryClient();
   return useMutation({
+    // Same scope = one request at a time, in click order, so the last click wins.
+    scope: { id: "set-agent-skills" },
     mutationFn: ({ agentId, skillIds }: { agentId: string; skillIds: string[] }) =>
       api.post<AgentSkillLink[]>(`/agents/${agentId}/skills`, { skill_ids: skillIds }),
     onSuccess: (links, { agentId }) => {

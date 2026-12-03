@@ -28,6 +28,8 @@ const SKILLS: Skill[] = [
 let skills: Skill[];
 let links: AgentSkillLink[];
 let failPost: boolean;
+/** When set, each POST waits here until the test releases it. */
+let holdPost: (() => Promise<void>) | null;
 let posts: string[][];
 
 const json = (body: unknown, status = 200) => ({
@@ -45,6 +47,7 @@ beforeEach(() => {
     { agent_id: "ag1", skill_id: "s-rubric", order: 0 },
   ];
   failPost = false;
+  holdPost = null;
   posts = [];
   vi.stubGlobal(
     "fetch",
@@ -54,6 +57,7 @@ beforeEach(() => {
       if (path === "/agents/ag1/skills" && init?.method === "POST") {
         const ids = (JSON.parse(String(init.body)) as { skill_ids: string[] }).skill_ids;
         posts.push(ids);
+        await holdPost?.();
         if (failPost) return json({ error: { code: "internal", message: "DB is down" } }, 500);
         links = ids.map((skill_id, order) => ({ agent_id: "ag1", skill_id, order }));
         return json(links);
@@ -95,10 +99,12 @@ describe("Agent editor › Skills tab", () => {
     expect(await screen.findByText("1 of 4 enabled")).toBeInTheDocument();
     expect(rowNames()).toEqual(["pr-quality-rubric", "phantom-api-gate", "alpha-custom", "no-then-chains"]);
 
-    // Linked but globally disabled → "off globally"; names link to the skill page.
+    // Linked but globally disabled → a link to the switch; names link to the skill page.
     const gate = screen.getByRole("listitem", { name: "phantom-api-gate" });
-    expect(within(gate).getByText("off globally")).toBeInTheDocument();
-    expect(screen.getAllByText("off globally")).toHaveLength(1);
+    expect(
+      within(gate).getByRole("link", { name: "phantom-api-gate: Disabled — turn on in Skills" }),
+    ).toHaveAttribute("href", "/skills/s-gate?tab=config");
+    expect(screen.getAllByText("Disabled — turn on in Skills")).toHaveLength(1);
     expect(within(gate).getByRole("link", { name: "phantom-api-gate" })).toHaveAttribute("href", "/skills/s-gate");
     expect(within(gate).getByText("security")).toBeInTheDocument();
 
@@ -133,6 +139,26 @@ describe("Agent editor › Skills tab", () => {
     expect(screen.getByText("Clear the filter to reorder.")).toBeInTheDocument();
     fireEvent.keyDown(screen.getByRole("listitem", { name: "pr-quality-rubric" }), { key: "ArrowUp", altKey: true });
     expect(posts).toHaveLength(1);
+  });
+
+  it("quick clicks are saved one at a time, in click order", async () => {
+    const release: (() => void)[] = [];
+    holdPost = () => new Promise((resolve) => release.push(resolve));
+    renderTab();
+    await screen.findByText("1 of 4 enabled");
+
+    fireEvent.click(checkbox("pr-quality-rubric"));
+    fireEvent.click(checkbox("phantom-api-gate"));
+    await waitFor(() => expect(posts).toEqual([["s-gate"]]));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(posts).toHaveLength(1); // the second waits for the first response
+
+    release[0]!();
+    await waitFor(() => expect(posts).toEqual([["s-gate"], []]));
+    release[1]!();
+    expect(await screen.findByText("0 of 4 enabled")).toBeInTheDocument();
+    await waitFor(() => expect(links).toEqual([]));
+    expect(checkbox("pr-quality-rubric")).toHaveAttribute("aria-checked", "false");
   });
 
   it("rolls back and toasts when the save fails", async () => {

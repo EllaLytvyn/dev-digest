@@ -51,5 +51,6 @@ export const s = {
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
   }),
+  disabledLink: { textDecoration: "none", display: "inline-flex" } satisfies CSSProperties,
   badges: { marginLeft: "auto", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 } satisfies CSSProperties,
 } as const;
