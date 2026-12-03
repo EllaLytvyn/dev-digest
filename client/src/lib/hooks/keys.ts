@@ -18,6 +18,15 @@ export const queryKeys = {
   context: (repoId: Id) => ["context", repoId] as const,
   agents: () => ["agents"] as const,
   agent: (id: Id) => ["agent", id] as const,
+  /** Every skill-detail key starts with "skill" so `skillAll()` invalidates them together. */
+  skills: () => ["skills"] as const,
+  skillAll: () => ["skill"] as const,
+  skill: (id: Id) => ["skill", id] as const,
+  skillVersions: (id: Id) => ["skill", id, "versions"] as const,
+  skillStats: (id: Id) => ["skill", id, "stats"] as const,
+  /** Prefix for every agent's linked-skills list. */
+  agentSkillsAll: () => ["agent-skills"] as const,
+  agentSkills: (agentId: Id) => ["agent-skills", agentId] as const,
   prActiveRuns: (prId: Id) => ["pr-active-runs", prId] as const,
   prRuns: (prId: Id) => ["pr-runs", prId] as const,
   reviews: (prId: Id) => ["reviews", prId] as const,
