@@ -202,6 +202,8 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
     expect(trace.config.model).toBe('gpt-4.1');
     expect(trace.stats.grounding).toBe('1/2 passed');
     expect(trace.log.length).toBeGreaterThan(0);
+    // no linked skills → no skills section in the prompt
+    expect(trace.prompt_assembly.skills).toBeNull();
 
     // agent_runs row populated for A5 to aggregate
     const [run] = await pg.handle.db.select().from(t.agentRuns).where(eq(t.agentRuns.id, runId));
@@ -216,6 +218,67 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
     expect(trace.stats.cost_usd).toBeCloseTo(run!.costUsd!, 10);
     const runs = (await app.inject({ method: 'GET', url: `/pulls/${pr.id}/runs` })).json();
     expect(runs[0].cost_usd).toBeCloseTo(run!.costUsd!, 10);
+
+    await app.close();
+  });
+
+  it('M2 skills: linked + enabled skills reach the prompt in link order; disabled ones do not', async () => {
+    const app = await appWith(REVIEW_FIXTURE);
+    const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+    const agent = (
+      await app.inject({
+        method: 'POST',
+        url: '/agents',
+        payload: { name: 'Tests', provider: 'openai', model: 'gpt-4.1', system_prompt: 'tests' },
+      })
+    ).json();
+
+    const mk = async (name: string, enabled: boolean) => {
+      const [row] = await pg.handle.db
+        .insert(t.skills)
+        .values({
+          workspaceId,
+          name,
+          description: `Flag what ${name} covers.`,
+          type: 'rubric',
+          source: 'manual',
+          body: `Rule body of ${name}.`,
+          enabled,
+        })
+        .returning();
+      return row!;
+    };
+    const a = await mk('alpha-skill', true);
+    const b = await mk('bravo-skill', false);
+    const c = await mk('charlie-skill', true);
+
+    const linked = await app.inject({
+      method: 'POST',
+      url: `/agents/${agent.id}/skills`,
+      payload: { skill_ids: [c.id, b.id, a.id] },
+    });
+    expect(linked.statusCode).toBe(200);
+
+    const res = await app.inject({
+      method: 'POST',
+      url: `/pulls/${pr.id}/review`,
+      payload: { agentId: agent.id },
+    });
+    expect(res.statusCode).toBe(200);
+    await waitForPrRuns(pg.handle.db, pr.id, { expected: 1 });
+    const runId = res.json().runs[0].run_id;
+    const trace = (await app.inject({ method: 'GET', url: `/runs/${runId}/trace` })).json();
+
+    const skills: string = trace.prompt_assembly.skills;
+    expect(skills).toContain('### charlie-skill\nFlag what charlie-skill covers.\n\nRule body of charlie-skill.');
+    expect(skills.indexOf('### charlie-skill')).toBeLessThan(skills.indexOf('### alpha-skill'));
+    expect(skills).not.toContain('bravo-skill');
+    expect(trace.prompt_assembly.user).toContain('## Skills / rules');
+
+    const log = trace.log.map((l: { msg: string }) => l.msg).join('\n');
+    expect(log).toMatch(/Skills: 2 attached — charlie-skill, alpha-skill \(~\d+ tokens\)/);
+    expect(log).toContain('Skills: 1 linked but disabled — not injected');
+    expect(log).not.toContain('bravo-skill');
 
     await app.close();
   });

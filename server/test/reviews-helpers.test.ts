@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { taskLine } from '../src/modules/reviews/helpers.js';
+import { renderSkill, selectPromptSkills, taskLine } from '../src/modules/reviews/helpers.js';
 
 /**
  * Unit coverage for the review task-line. The key invariant: our trusted
@@ -20,5 +20,30 @@ describe('taskLine', () => {
     const line = taskLine(pull);
     expect(line).toMatch(/never .*withhold .*(or downgrade )?.*security/i);
     expect(line).toMatch(/review the entire diff/i);
+  });
+});
+
+describe('selectPromptSkills', () => {
+  const sk = (name: string, enabled: boolean) => ({ name, description: '', body: 'b', enabled });
+
+  it('keeps only enabled skills, in the given (link) order, and counts the rest', () => {
+    const { active, skipped } = selectPromptSkills([sk('c', true), sk('b', false), sk('a', true)]);
+    expect(active.map((s) => s.name)).toEqual(['c', 'a']);
+    expect(skipped).toBe(1);
+  });
+
+  it('returns nothing for an agent without skills', () => {
+    expect(selectPromptSkills([])).toEqual({ active: [], skipped: 0 });
+  });
+});
+
+describe('renderSkill', () => {
+  it('renders a `### name` sub-block with the description above the body', () => {
+    expect(renderSkill({ name: ' edge-cases ', description: 'Flag happy-path-only tests.', body: '\n# Rule\nCheck 0.\n' }))
+      .toBe('### edge-cases\nFlag happy-path-only tests.\n\n# Rule\nCheck 0.');
+  });
+
+  it('omits an empty description line', () => {
+    expect(renderSkill({ name: 'x', description: '  ', body: 'body' })).toBe('### x\n\nbody');
   });
 });
