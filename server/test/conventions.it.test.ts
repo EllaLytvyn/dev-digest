@@ -119,8 +119,8 @@ d('Conventions API (Testcontainers pg)', () => {
     const req = llm.calls[0]!.req as StructuredRequest<unknown>;
     expect(req).toMatchObject({ model: 'cheap/model', schemaName: 'ConventionExtraction', maxRetries: 0 });
     const prompt = req.messages[1]!.content;
-    expect(prompt).toContain('<untrusted source="file:src/load.js">');
-    expect(prompt).toContain('file:client/eslint.config.js');
+    expect(prompt).toContain('<untrusted source="src/load.js">');
+    expect(prompt).toContain('client/eslint.config.js');
     expect(prompt).not.toContain('do-not-send');
   });
 

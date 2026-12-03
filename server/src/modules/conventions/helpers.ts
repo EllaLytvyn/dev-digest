@@ -116,6 +116,21 @@ export function cleanConfidence(value: number): number {
   return Math.min(1, Math.max(0, scaled));
 }
 
+/** Undo what models add to a path: `file:`, `./`, backticks, a trailing `:12-20`. */
+export function cleanPath(path: string): string {
+  return path
+    .trim()
+    .replace(/^`|`$/g, '')
+    .replace(/^file:(\/\/)?/, '')
+    .replace(/^\.?\//, '')
+    .replace(/:\d+(-\d+)?$/, '');
+}
+
+/** A path as a prompt label: the repo is untrusted, so it can't close the label's quotes. */
+export function pathLabel(path: string): string {
+  return path.replace(/["<>\r\n]/g, '_');
+}
+
 /**
  * Keep only candidates whose file was sent to the model AND contains the snippet.
  * No model involved. `files`: path → full content.
@@ -126,7 +141,7 @@ export function verifyCandidates(
 ): { verified: VerifiedCandidate[]; dropped: number } {
   const verified: VerifiedCandidate[] = [];
   for (const c of raw) {
-    const path = c.evidence_path.trim().replace(/^\.\//, '');
+    const path = cleanPath(c.evidence_path);
     const content = files.get(path);
     const rule = cleanRule(c.rule);
     if (content === undefined || rule === '') continue;

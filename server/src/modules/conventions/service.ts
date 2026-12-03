@@ -22,7 +22,7 @@ import {
   MAX_SAMPLE_CHARS,
   SAMPLE_FILES,
 } from './constants.js';
-import { buildSkillDraft, clip, selectNew, toCandidateDto, toScanDto, verifyCandidates } from './helpers.js';
+import { buildSkillDraft, clip, pathLabel, selectNew, toCandidateDto, toScanDto, verifyCandidates } from './helpers.js';
 
 export interface ConventionsServiceDeps {
   repo: ConventionsRepository;
@@ -157,7 +157,7 @@ export class ConventionsService {
         ? [`## Already decided\n${wrapUntrusted('decided-rules', decidedRules.map((r) => `- ${r}`).join('\n'))}`]
         : []),
       '## Sampled files',
-      ...inputs.map((f) => wrapUntrusted(`file:${f.path}`, clip(f.content, f.maxChars))),
+      ...inputs.map((f) => wrapUntrusted(pathLabel(f.path), clip(f.content, f.maxChars))),
     ];
     try {
       const res = await llm.completeStructured({

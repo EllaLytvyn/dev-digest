@@ -112,6 +112,13 @@ describe('verifyCandidates', () => {
     expect(dropped).toBe(4);
   });
 
+  it('forgives what models add to a path, but not an unknown file', () => {
+    for (const path of ['file:src/load.js', 'file://src/load.js', '/src/load.js', '`src/load.js`', 'src/load.js:7', 'src/load.js:6-9']) {
+      expect(verifyCandidates([{ ...good, evidence_path: path }], files).verified[0]?.evidence.path, path).toBe('src/load.js');
+    }
+    expect(verifyCandidates([{ ...good, evidence_path: 'file:../src/load.js' }], files).dropped).toBe(1);
+  });
+
   it('clamps confidence', () => {
     expect([cleanConfidence(0.5), cleanConfidence(70), cleanConfidence(-1), cleanConfidence(1000), cleanConfidence(NaN)]).toEqual([
       0.5, 0.7, 0, 1, 0,
