@@ -7,11 +7,15 @@ import {
   GENERAL_REVIEWER_PROMPT,
   SECURITY_REVIEWER_PROMPT,
   PERFORMANCE_REVIEWER_PROMPT,
+  TEST_QUALITY_REVIEWER_PROMPT,
 } from './seed-prompts.js';
+import { SEED_SKILLS, TEST_QUALITY_SKILLS } from './seed-skills.js';
 
 /** Default provider/model for the built-in reviewer agents. */
 const DEFAULT_PROVIDER = 'openrouter' as const;
 const DEFAULT_MODEL = 'deepseek/deepseek-v4-flash';
+/** Follows skill checklists better than the default; see docs/agent-prompts/choosing-a-model.md. */
+const TEST_QUALITY_MODEL = 'deepseek/deepseek-v4-pro';
 
 /**
  * Seed the starter's demo data. Idempotent: re-running upserts the default
@@ -19,10 +23,11 @@ const DEFAULT_MODEL = 'deepseek/deepseek-v4-flash';
  *
  * Seeds: default workspace + system user + membership, default settings,
  * demo repo (acme/payments-api), PR #482 with files/commits, a sample review
- * with a few findings, and the three built-in agents (General + Security +
- * Performance), all on the default openrouter/deepseek-v4-flash provider+model.
+ * with a few findings, the three built-in agents (General + Security +
+ * Performance) on the default openrouter/deepseek-v4-flash provider+model, the
+ * skill catalog, and Test Quality Reviewer with its linked skills (M2).
  *
- * Later milestones populate the other tables (skills, conventions, memory, eval,
+ * Later milestones populate the other tables (conventions, memory, eval,
  * …) once their features are built — they start empty here.
  */
 
@@ -219,6 +224,61 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
       .from(t.agents)
       .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.name, a.name)));
     if (!existing) await db.insert(t.agents).values(a);
+  }
+
+  // ---- skill catalog (M2) ----
+  // Matched by name: an existing skill is never overwritten, so user edits survive a re-seed.
+  const skillIds = new Map<string, string>();
+  for (const { versionMessage, ...skill } of SEED_SKILLS) {
+    const [existing] = await db
+      .select({ id: t.skills.id })
+      .from(t.skills)
+      .where(and(eq(t.skills.workspaceId, workspaceId), eq(t.skills.name, skill.name)));
+    if (existing) {
+      skillIds.set(skill.name, existing.id);
+      continue;
+    }
+    const id = await db.transaction(async (tx) => {
+      const [row] = await tx.insert(t.skills).values({ workspaceId, ...skill }).returning();
+      await tx
+        .insert(t.skillVersions)
+        .values({ skillId: row!.id, version: row!.version, body: row!.body, message: versionMessage });
+      return row!.id;
+    });
+    skillIds.set(skill.name, id);
+  }
+
+  // ---- Test Quality Reviewer (M2) ----
+  // Skills are linked only when the agent is created: a re-seed must not undo the user's links.
+  const [testQuality] = await db
+    .select({ id: t.agents.id })
+    .from(t.agents)
+    .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.name, 'Test Quality Reviewer')));
+  if (!testQuality) {
+    await db.transaction(async (tx) => {
+      const [agent] = await tx
+        .insert(t.agents)
+        .values({
+          workspaceId,
+          name: 'Test Quality Reviewer',
+          description:
+            'Reviews the tests in a PR: uncovered branches, missed edge cases, over-mocking, flaky tests.',
+          provider: DEFAULT_PROVIDER,
+          model: TEST_QUALITY_MODEL,
+          systemPrompt: TEST_QUALITY_REVIEWER_PROMPT,
+          enabled: true,
+          version: 1,
+          createdBy: userId,
+        })
+        .returning();
+      await tx.insert(t.agentSkills).values(
+        TEST_QUALITY_SKILLS.map((name, order) => ({
+          agentId: agent!.id,
+          skillId: skillIds.get(name)!,
+          order,
+        })),
+      );
+    });
   }
 
   return { workspaceId, userId };
