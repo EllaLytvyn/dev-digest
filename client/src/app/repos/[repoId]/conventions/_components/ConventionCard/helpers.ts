@@ -32,3 +32,8 @@ export function nextDecision(c: ConventionCandidate, clicked: "accepted" | "reje
   const active = clicked === "accepted" ? c.accepted : !!c.rejected;
   return active ? "pending" : clicked;
 }
+
+/** A click that ends a text selection must not open the editor. */
+export function isSelectingText(): boolean {
+  return (window.getSelection()?.toString() ?? "") !== "";
+}

@@ -283,6 +283,8 @@ export type ConventionDecision = z.infer<typeof ConventionDecision>;
 export const ConventionPatch = z.object({
   decision: ConventionDecision.optional(),
   rule: z.string().trim().min(1).max(500).optional(),
+  /** Another fragment of the SAME file; the server refuses one that is not in it. */
+  evidence_snippet: z.string().min(1).max(5000).optional(),
 });
 export type ConventionPatch = z.infer<typeof ConventionPatch>;
 

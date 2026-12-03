@@ -2,7 +2,7 @@ import { and, asc, desc, eq, or } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
 import type { ConventionRow } from '../../db/rows.js';
-import type { DecidedConvention, VerifiedCandidate } from './helpers.js';
+import type { DecidedConvention, Evidence, VerifiedCandidate } from './helpers.js';
 
 /**
  * Conventions data access. Owns `conventions` and the `repos.conventions_*` scan
@@ -22,6 +22,7 @@ export interface UpdateConvention {
   rule?: string;
   accepted?: boolean;
   rejected?: boolean;
+  evidence?: Omit<Evidence, 'path'> & { sha: string | null };
 }
 
 export class ConventionsRepository {
@@ -33,6 +34,14 @@ export class ConventionsRepository {
       .from(t.conventions)
       .where(and(eq(t.conventions.workspaceId, workspaceId), eq(t.conventions.repoId, repoId)))
       .orderBy(desc(t.conventions.confidence), asc(t.conventions.rule), asc(t.conventions.id));
+  }
+
+  async getById(workspaceId: string, id: string): Promise<ConventionRow | undefined> {
+    const [row] = await this.db
+      .select()
+      .from(t.conventions)
+      .where(and(eq(t.conventions.workspaceId, workspaceId), eq(t.conventions.id, id)));
+    return row;
   }
 
   /**
@@ -94,6 +103,14 @@ export class ConventionsRepository {
       ...(patch.rule !== undefined ? { rule: patch.rule } : {}),
       ...(patch.accepted !== undefined ? { accepted: patch.accepted } : {}),
       ...(patch.rejected !== undefined ? { rejected: patch.rejected } : {}),
+      ...(patch.evidence
+        ? {
+            evidenceSnippet: patch.evidence.snippet,
+            evidenceStartLine: patch.evidence.startLine,
+            evidenceEndLine: patch.evidence.endLine,
+            evidenceSha: patch.evidence.sha,
+          }
+        : {}),
     };
     const [row] =
       Object.keys(changes).length === 0

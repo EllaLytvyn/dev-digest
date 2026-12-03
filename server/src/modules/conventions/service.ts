@@ -22,7 +22,7 @@ import {
   MAX_SAMPLE_CHARS,
   SAMPLE_FILES,
 } from './constants.js';
-import { buildSkillDraft, clip, pathLabel, selectNew, toCandidateDto, toScanDto, verifyCandidates } from './helpers.js';
+import { buildSkillDraft, clip, locateSnippet, pathLabel, selectNew, toCandidateDto, toScanDto, verifyCandidates } from './helpers.js';
 
 export interface ConventionsServiceDeps {
   repo: ConventionsRepository;
@@ -74,7 +74,12 @@ export class ConventionsService {
   }
 
   async update(workspaceId: string, id: string, patch: ConventionPatch): Promise<ConventionCandidate> {
+    const evidence =
+      patch.evidence_snippet !== undefined
+        ? await this.locateEvidence(workspaceId, id, patch.evidence_snippet)
+        : undefined;
     const row = await this.deps.repo.update(workspaceId, id, {
+      ...(evidence ? { evidence } : {}),
       ...(patch.rule !== undefined ? { rule: patch.rule } : {}),
       ...(patch.decision !== undefined
         ? { accepted: patch.decision === 'accepted', rejected: patch.decision === 'rejected' }
@@ -100,6 +105,20 @@ export class ConventionsService {
   }
 
   // ------------------------------------------------------------------ private
+
+  /** An edited snippet is still evidence: it must be real code of the same file. */
+  private async locateEvidence(workspaceId: string, id: string, snippet: string) {
+    const row = await this.deps.repo.getById(workspaceId, id);
+    if (!row?.repoId || !row.evidencePath) throw new NotFoundError('Convention not found');
+    const repo = await this.mustGetRepo(workspaceId, row.repoId);
+    const content = repo.clonePath ? await this.deps.readFile(repo.clonePath, row.evidencePath) : null;
+    if (content === null) throw new ValidationError(`${row.evidencePath} is not in the local clone any more`);
+    const found = locateSnippet(content, snippet);
+    if (!found) {
+      throw new ValidationError(`This code is not in ${row.evidencePath}. Evidence must be copied from that file.`);
+    }
+    return { ...found, sha: await this.deps.headSha(repo).catch(() => null) };
+  }
 
   private async scan(workspaceId: string, repo: RepoRow): Promise<ConventionsExtractResult> {
     const { deps } = this;

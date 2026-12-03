@@ -18,10 +18,12 @@ const SCAN = { scanned_at: new Date(Date.now() - 19 * 60_000).toISOString(), sam
 let state: View;
 let patches: { id: string; patch: ConventionPatch }[];
 let onExtract: () => Response | Promise<Response>;
+let refuse: string | null;
 let fetchSpy: MockInstance<typeof fetch>;
 
 beforeEach(() => {
   patches = [];
+  refuse = null;
   state = {
     scan: SCAN,
     candidates: [
@@ -36,10 +38,12 @@ beforeEach(() => {
     if (init?.method === "PATCH") {
       const id = url.split("/").pop()!;
       const patch = JSON.parse(String(init.body)) as ConventionPatch;
+      if (refuse) return jsonResponse({ error: { code: "validation_error", message: refuse } }, 422);
       patches.push({ id, patch });
       const apply = (c: ConventionCandidate): ConventionCandidate => ({
         ...c,
         ...(patch.rule ? { rule: patch.rule } : {}),
+        ...(patch.evidence_snippet ? { evidence_snippet: patch.evidence_snippet } : {}),
         ...(patch.decision ? { accepted: patch.decision === "accepted", rejected: patch.decision === "rejected" } : {}),
       });
       state = { ...state, candidates: state.candidates.map((c) => (c.id === id ? apply(c) : c)) };
@@ -78,9 +82,8 @@ describe("ConventionsView", () => {
     const first = within(await card("Errors are shown with toast"));
     const links = first.getAllByRole("link");
     expect(links[0]).toHaveTextContent("src/load.js:33-36");
-    for (const link of links) {
-      expect(link).toHaveAttribute("href", "https://github.com/burnjohn/quick-blog/blob/abc123/src/load.js#L33-L36");
-    }
+    expect(links).toHaveLength(1); // the code itself is for editing, not a link
+    expect(links[0]).toHaveAttribute("href", "https://github.com/burnjohn/quick-blog/blob/abc123/src/load.js#L33-L36");
     expect(first.getByText("60%")).toBeInTheDocument();
     expect(within(await card("HTTP goes through axios")).getByText("src/load.js:25")).toBeInTheDocument();
   });
@@ -133,6 +136,28 @@ describe("ConventionsView", () => {
     fireEvent.click(first.getByRole("button", { name: messages.card.save }));
     expect(await card("Show a toast")).toBeInTheDocument();
     expect(patches).toEqual([{ id: "c1", patch: { rule: "Show a toast" } }]);
+  });
+
+  it("a click on the rule or on the code edits it in place; refused code keeps the editor open with the reason", async () => {
+    show();
+    const first = within(await card("Errors are shown with toast"));
+    fireEvent.click(first.getByText("Errors are shown with toast"));
+    fireEvent.keyDown(first.getByLabelText(messages.card.ruleLabel), { key: "Escape" });
+
+    fireEvent.click(first.getByText("toast.error(MESSAGES.FETCH);"));
+    const box = first.getByLabelText(messages.card.codeLabel);
+    refuse = "This code is not in src/load.js.";
+    fireEvent.change(box, { target: { value: "invented()" } });
+    fireEvent.click(first.getByRole("button", { name: messages.card.save }));
+    expect(await first.findByRole("alert")).toHaveTextContent(refuse);
+    expect(first.getByLabelText(messages.card.codeLabel)).toHaveValue("invented()");
+
+    refuse = null;
+    fireEvent.change(box, { target: { value: "toast.error(MESSAGES" } });
+    fireEvent.click(first.getByRole("button", { name: messages.card.save }));
+    await waitFor(() => expect(first.queryByLabelText(messages.card.codeLabel)).toBeNull());
+    expect(await first.findByText("toast.error(MESSAGES")).toBeInTheDocument();
+    expect(patches).toEqual([{ id: "c1", patch: { evidence_snippet: "toast.error(MESSAGES" } }]);
   });
 
   it("a failed scan says why, keeps the list and can be retried", async () => {

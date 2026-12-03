@@ -9,7 +9,7 @@
 |---|---|
 | `GET /repos/:id/conventions` | кандидати й останнє сканування (`scan: null` — ще не запускали) |
 | `POST /repos/:id/conventions/extract` | аналіз |
-| `PATCH /conventions/:id` | `decision`: `accepted` / `rejected` / `pending`; `rule`: новий текст |
+| `PATCH /conventions/:id` | `decision`: `accepted` / `rejected` / `pending`; `rule`: новий текст; `evidence_snippet`: інший фрагмент того самого файла (сервер перевіряє) |
 | `POST /repos/:id/conventions/skill-draft` | чернетка скіла лише з прийнятих; нічого не зберігає |
 
 Скіл зберігає наявний `POST /skills` з `type: convention`, `source: extracted`.

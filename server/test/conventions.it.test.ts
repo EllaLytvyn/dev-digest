@@ -138,6 +138,24 @@ d('Conventions API (Testcontainers pg)', () => {
     expect((await patch('00000000-0000-4000-8000-000000000000', { decision: 'accepted' })).statusCode).toBe(404);
   });
 
+  it('edited evidence must be real code of the same file', async () => {
+    await extract();
+    const id = idOf(await view(), toastRule);
+    const ok = await patch(id, { evidence_snippet: "  return await api.get('/blogs');\n } catch (error) {\n toast.error(MESSAGES.FETCH);" });
+    expect(ok.statusCode, ok.body).toBe(200);
+    expect(ok.json()).toMatchObject({ evidence_path: 'src/load.js', evidence_start_line: 3, evidence_end_line: 5, evidence_sha: 'abc123' });
+    expect(ok.json().evidence_snippet).toContain('} catch (error) {');
+
+    const before = await view();
+    for (const snippet of ['toast.success("invented")', 'axios.create({ baseURL: BASE_URL })', '}']) {
+      const bad = await patch(id, { evidence_snippet: snippet, rule: 'must not be saved either' });
+      expect(bad.statusCode, snippet).toBe(422);
+      expect(bad.json().error.message).toContain('This code is not in src/load.js');
+    }
+    expect((await patch('00000000-0000-4000-8000-000000000000', { evidence_snippet: 'toast.error' })).statusCode).toBe(404);
+    expect(await view()).toEqual(before);
+  });
+
   it('quick opposite clicks never leave a candidate both accepted and rejected', async () => {
     await extract();
     const id = idOf(await view(), toastRule);

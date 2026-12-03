@@ -137,6 +137,7 @@ export function ConventionsView({ repoId }: { repoId: string }) {
                   repoFullName={repoName}
                   defaultBranch={activeRepo?.default_branch ?? "HEAD"}
                   onPatch={(patch) => update.mutate({ id: c.id, patch })}
+                  onSaveEvidence={(evidence_snippet) => update.mutateAsync({ id: c.id, patch: { evidence_snippet } })}
                 />
               ))}
             </div>

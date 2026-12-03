@@ -48,7 +48,11 @@
     "cancel": "Cancel",
     "copy": "Copy code",
     "copied": "Copied",
-    "openOnGitHub": "Open on GitHub"
+    "openOnGitHub": "Open on GitHub",
+    "editCode": "Edit code",
+    "codeLabel": "Evidence code",
+    "codeHint": "Use code from this file: the server checks that it is really there.",
+    "saving": "Saving…"
   },
   "modal": {
     "title": "Create skill from conventions",
