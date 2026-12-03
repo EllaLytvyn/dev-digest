@@ -194,8 +194,29 @@ d('Conventions API (Testcontainers pg)', () => {
   });
 
   it('two scans at once: one model call, the other answers 409', async () => {
-    const codes = (await Promise.all([extract(), extract()])).map((r) => r.statusCode).sort();
-    expect(codes).toEqual([200, 409]);
+    // The first scan's model call waits until the second request has been answered.
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const real = llm.completeStructured.bind(llm);
+    const started = new Promise<void>((resolve) => {
+      llm.completeStructured = async (req) => {
+        resolve();
+        await gate;
+        return real(req);
+      };
+    });
+    try {
+      const first = extract();
+      // light-my-request sends on the first then().
+      const firstDone = first.then((r) => r.statusCode);
+      await started;
+      expect((await extract()).statusCode).toBe(409);
+      release();
+      expect(await firstDone).toBe(200);
+    } finally {
+      release();
+      llm.completeStructured = real;
+    }
     expect(llm.calls).toHaveLength(1);
     expect((await extract()).statusCode).toBe(200); // not stuck
   });

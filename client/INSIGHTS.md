@@ -35,6 +35,9 @@ Keep `components/showcase` and `components/mermaid-diagram` even though no page 
 ### 2026-12-03 · Mutation errors are already toasted globally
 Roll back optimistic state on error but don't toast it yourself — the `MutationCache.onError` in the app providers shows the error, so a second toast would duplicate it; a test that asserts the toast needs a QueryClient with the same `MutationCache`. Evidence: `src/lib/providers.tsx` (`MutationCache`), `SkillsTab.test.tsx`.
 
+### 2026-12-03 · Optimistic queue: refetch only after the last queued mutation
+In a mutation with `scope` (one request at a time), invalidate in `onSettled` only when `qc.isMutating({ mutationKey }) === 1` — an earlier refetch returns the server state from before the later clicks and flips them back on screen. Evidence: `src/lib/hooks/conventions.ts` (`useUpdateConvention`).
+
 ## Tool & Library Notes
 <!-- dependency quirks -->
 
@@ -64,6 +67,9 @@ Added ESLint (Next rules, react-hooks, the components/lib → app import ban as 
 
 ### 2026-12-03 — M2 Skills
 Added the /skills master-detail page (Config, Preview, Stats, Versions with diff and restore; Evals disabled), file import, the agent's Skills tab and skill tokens in the trace. Checked in a real browser by e2e flow `08-skills`.
+
+### 2026-12-03 — Conventions page
+Added `/repos/[repoId]/conventions` (decisions, rule editing, evidence links to GitHub, create-skill dialog) and the sidebar item. Every screen was compared with the assignment screenshots in a real browser; e2e flow `09-conventions`.
 
 ## Open Questions
 <!-- unresolved items, conflicting entries to review -->
