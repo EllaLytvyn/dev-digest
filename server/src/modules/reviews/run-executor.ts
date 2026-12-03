@@ -209,6 +209,18 @@ export class ReviewRunExecutor {
       }
       if (skippedSkills > 0) runLog.info(`Skills: ${skippedSkills} linked but disabled — not injected`);
 
+      // M2 — record EVERY linked skill (injected or not) with the version it had
+      // now, before the model call: makes the run reproducible and feeds Stats.
+      await this.repo.recordRunSkills(
+        runId,
+        linked.map((l, position) => ({
+          skillId: l.skill.id,
+          skillVersion: l.skill.version,
+          position,
+          injected: l.skill.enabled,
+        })),
+      );
+
       // ---- Engine: assemble → single-pass → grounding -----------------------
       // The pure review pipeline lives in @devdigest/reviewer-core (shared with
       // the CI runner). The service owns only I/O: repo-intel context resolution
@@ -298,7 +310,13 @@ export class ReviewRunExecutor {
           findings: findingRows.length,
           grounding,
         },
-        prompt_assembly: outcome.assembly,
+        prompt_assembly: {
+          ...outcome.assembly,
+          // Tokens the skills block adds (cl100k_base ≈ the UI's "~"); null without skills.
+          skills_tokens: outcome.assembly.skills
+            ? this.container.tokenizer.count(outcome.assembly.skills)
+            : null,
+        },
         tool_calls: outcome.chunks.map((c) => ({
           tool: 'review_file',
           args: c.label,
@@ -453,7 +471,14 @@ export class ReviewRunExecutor {
         source: 'local',
       },
       stats: { duration_ms: durationMs, tokens_in: 0, tokens_out: 0, cost_usd: null, findings: 0, grounding },
-      prompt_assembly: { system: agent.systemPrompt, skills: null, memory: null, specs: null, user: '' },
+      prompt_assembly: {
+        system: agent.systemPrompt,
+        skills: null,
+        skills_tokens: null,
+        memory: null,
+        specs: null,
+        user: '',
+      },
       tool_calls: [],
       raw_output: '',
       memory_pulled: [],

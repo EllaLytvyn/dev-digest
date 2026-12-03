@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
 import type { CiFailOn, Provider, ReviewStrategy } from '@devdigest/shared';
@@ -200,6 +200,39 @@ export class AgentsRepository {
   }
 
   // ---- agent_skills link table (A2 owns the agent side) -------------------
+
+  /**
+   * Linked-skill count per agent in the workspace — ONE `GROUP BY agent_id`
+   * query (no N+1), computed on read and never stored. Pass `agentId` to count
+   * a single agent. Agents with no links are absent from the map (→ 0).
+   */
+  async skillCounts(workspaceId: string, agentId?: string): Promise<Map<string, number>> {
+    const rows = await this.db
+      .select({ agentId: t.agentSkills.agentId, n: count() })
+      .from(t.agentSkills)
+      .innerJoin(t.agents, eq(t.agentSkills.agentId, t.agents.id))
+      .where(
+        and(
+          eq(t.agents.workspaceId, workspaceId),
+          ...(agentId !== undefined ? [eq(t.agentSkills.agentId, agentId)] : []),
+        ),
+      )
+      .groupBy(t.agentSkills.agentId);
+    return new Map(rows.map((r) => [r.agentId, Number(r.n)]));
+  }
+
+  /**
+   * Which of `skillIds` are skills of this workspace. Used to reject foreign or
+   * unknown ids before linking (a link must never cross tenants).
+   */
+  async skillIdsInWorkspace(workspaceId: string, skillIds: string[]): Promise<Set<string>> {
+    if (skillIds.length === 0) return new Set();
+    const rows = await this.db
+      .select({ id: t.skills.id })
+      .from(t.skills)
+      .where(and(eq(t.skills.workspaceId, workspaceId), inArray(t.skills.id, skillIds)));
+    return new Set(rows.map((r) => r.id));
+  }
 
   /** Skills linked to an agent, in `order` ascending. */
   async linkedSkills(agentId: string): Promise<LinkedSkillRow[]> {
