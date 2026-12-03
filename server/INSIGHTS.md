@@ -77,6 +77,9 @@ After adding or editing a rule in `.dependency-cruiser.cjs`, prove it fires with
 ### 2026-12-02 · depcruise baseline stops matching with symlinked node_modules
 Don't run the boundary check in a git worktree whose `node_modules` is a symlink to the main checkout: resolved `to` paths become `../../…/Users/…/server/node_modules/drizzle-orm/…`, `--ignore-known` no longer matches the baseline, and every frozen violation is reported as new. Use a real install, or treat such a run as a false failure. Evidence: `depcruise … --ignore-known --output-type json` in a scratch worktree reported 7 "new" violations against 0 in the main checkout.
 
+### 2026-12-03 · A diff hash must not change when the same content is committed
+Hash base sha + `git write-tree` of a throwaway index (`GIT_INDEX_FILE=tmp git add -A`) instead of `git diff "$BASE"` + untracked file contents — the latter flips when a new file goes from untracked to committed, so every commit after a review made the pr-self-review PASS "stale". Evidence: `.claude/skills/pr-self-review/scripts/diff-hash.sh`.
+
 ## Recurring Errors & Fixes
 <!-- error → cause → fix -->
 
