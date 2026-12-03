@@ -1,7 +1,7 @@
 {
   "card": {
     "noDescription": "No description",
-    "skillCount": "{count} skills"
+    "skillCount": "{count, plural, one {# skill} other {# skills}}"
   },
   "list": {
     "breadcrumbLab": "Skills Lab",
@@ -89,9 +89,19 @@
   },
   "skills": {
     "title": "Skills",
-    "enabledCount": "{linked} of {total} enabled",
+    "enabledCount": "{enabled} of {total} enabled",
     "filterPlaceholder": "Filter skills…",
-    "orderHint": "Order matters — earlier skills appear earlier in the assembled prompt. Toggle to attach."
+    "orderHint": "Order matters — earlier skills appear earlier in the assembled prompt. Drag to reorder.",
+    "reorderDisabled": "Clear the filter to reorder.",
+    "dragHandle": "Drag to reorder (or Alt+↑ / Alt+↓)",
+    "linkLabel": "Link {name}",
+    "offGlobally": "off globally",
+    "offGloballyTitle": "Disabled on the Skills page — not injected",
+    "noMatches": "No skills match “{q}”.",
+    "loadError": "Could not load skills.",
+    "emptyTitle": "No skills yet",
+    "emptyBody": "Skills are reusable rules an agent injects into its prompt.",
+    "emptyCta": "Create one on the Skills page"
   },
   "mount": {
     "body": "Mount point for {owner}. The Agent Editor shell + tab routing are wired by A2 — {owner} renders this tab."
