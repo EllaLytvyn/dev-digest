@@ -32,6 +32,9 @@ Build every `queryKey` (queries and `invalidateQueries`/`removeQueries`) with th
 ### 2026-12-02 · showcase/ and mermaid-diagram/ are not dead code
 Keep `components/showcase` and `components/mermaid-diagram` even though no page imports them — the smoke test renders the showcase as the UI-kit gate, and M5 onboarding renders the mermaid `diagram` field. Evidence: `src/test/smoke.test.tsx` (`Gallery`), `src/vendor/ui/README.md` (Showcase), shared `contracts/knowledge.ts` (`diagram`).
 
+### 2026-12-03 · Mutation errors are already toasted globally
+Roll back optimistic state on error but don't toast it yourself — the `MutationCache.onError` in the app providers shows the error, so a second toast would duplicate it; a test that asserts the toast needs a QueryClient with the same `MutationCache`. Evidence: `src/lib/providers.tsx` (`MutationCache`), `SkillsTab.test.tsx`.
+
 ## Tool & Library Notes
 <!-- dependency quirks -->
 
@@ -58,6 +61,9 @@ Fixed the components → app import, keyed diff files by path, added `app/error.
 
 ### 2026-12-02 — linter and deferred plan items
 Added ESLint (Next rules, react-hooks, the components/lib → app import ban as an error) and `pnpm lint` in CI; fixed an `<a>`+`router.push` link (now `Link`) and a `useMemo` with a stale dependency. Showcase/mermaid were kept after the audit claim of "unused" turned out wrong.
+
+### 2026-12-03 — M2 Skills
+Added the /skills master-detail page (Config, Preview, Stats, Versions with diff and restore; Evals disabled), file import, the agent's Skills tab and skill tokens in the trace. Checked in a real browser by e2e flow `08-skills`.
 
 ## Open Questions
 <!-- unresolved items, conflicting entries to review -->

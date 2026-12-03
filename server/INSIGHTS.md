@@ -71,6 +71,9 @@ Supersedes: "RunBus drops a completed run's buffer after the retention window". 
 ### 2026-12-03 · RunBus never evicts the cancel flag; the executor skips cancelled queued agents
 Supersedes: "RunBus: complete() can run before the runner stops" (it said the flag is dropped with the buffer). Keep `cancelled` for the process lifetime — a queued agent cancelled behind a slow one publishes nothing, so a quiet-timer eviction re-enabled it and it ran, overwriting 'cancelled' with 'done'; `executeRuns` now skips a job whose run is already cancelled, and `publish()` after completion buffers without creating an emitter. Evidence: `src/platform/sse.ts` (`publish`, `scheduleEviction`), `src/modules/reviews/run-executor.ts` (`executeRuns` loop), `test/run-bus.test.ts`.
 
+### 2026-12-03 · agent_run_skills rows exist for failed and cancelled runs too
+Filter `agent_runs.status = 'done'` in every query over `agent_run_skills` — the executor writes the rows before the model call, so unfinished runs have them as well. Evidence: `src/modules/reviews/run-executor.ts` (`recordRunSkills` call), `src/modules/skills/repository.ts` (`inWindow`).
+
 ## Tool & Library Notes
 <!-- dependency quirks -->
 
@@ -85,6 +88,12 @@ Don't run the boundary check in a git worktree whose `node_modules` is a symlink
 
 ### 2026-12-03 · A diff hash must not change when the same content is committed
 Hash base sha + `git write-tree` of a throwaway index (`GIT_INDEX_FILE=tmp git add -A`) instead of `git diff "$BASE"` + untracked file contents — the latter flips when a new file goes from untracked to committed, so every commit after a review made the pr-self-review PASS "stale". Evidence: `.claude/skills/pr-self-review/scripts/diff-hash.sh`.
+
+### 2026-12-03 · server typecheck does not cover test/ and scripts/
+Run the tests (or a temporary tsconfig that extends this one) after editing `test/` or `scripts/` — `tsconfig.json` includes only `src/**`, so `pnpm typecheck` stays green on type errors there. Evidence: `server/tsconfig.json` (`include`), `scripts/fixture-test-quality-pr.ts`.
+
+### 2026-12-03 · fflate unzipSync: put every zip limit in `filter`
+Check entry count and sizes inside the `filter` callback — it sees every central-directory entry before anything is inflated, and a wanted entry is inflated into a buffer of exactly `originalSize`, so the check also bounds memory. Evidence: `src/adapters/archive/index.ts` (`readZip`), `test/archive-adapter.test.ts`.
 
 ## Recurring Errors & Fixes
 <!-- error → cause → fix -->
@@ -112,6 +121,9 @@ Created the manual-only, read-only skill `pr-self-review` (`.claude/skills/pr-se
 
 ### 2026-12-02 — improvement plan, sprint 1–2
 Executed `docs/improvement-plan.md` items: transactions (agents, run delete, repo-intel, PR detail), FK indexes + numeric `cost_usd` for `ci_runs`/`eval_runs` (migration `0012`), pulls/polling moved to repository + service (baseline 15 → 11), RunBus buffer eviction, shared copies reconciled + CI check. The dev DB still needs `pnpm db:migrate` for `0012`; review-run concurrency (JobRunner) was left for a team decision.
+
+### 2026-12-03 — M2 Skills
+Built the `skills` module (CRUD, body versions, 30-day stats, .md/.zip import saved disabled), skill counts and the workspace check on `/agents/:id/skills`, and `agent_run_skills` (migration `0013`). Spec: `server/specs/M2-skills.md`; Evals stay disabled until L06 and a skill change still does not bump the agent version.
 
 ## Open Questions
 <!-- unresolved items, conflicting entries to review -->
