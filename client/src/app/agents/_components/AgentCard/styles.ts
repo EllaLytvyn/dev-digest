@@ -41,6 +41,10 @@ export const s = {
   } satisfies CSSProperties,
   metaRow: { display: "flex", alignItems: "center", gap: 8 } satisfies CSSProperties,
   modelChip: (color: string): CSSProperties => ({
+    minWidth: 0,
+    whiteSpace: "nowrap",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
     fontSize: 12,
     fontWeight: 600,
     color,
@@ -48,4 +52,7 @@ export const s = {
     padding: "1px 8px",
     borderRadius: 4,
   }),
+  skills: { flexShrink: 0 } satisfies CSSProperties,
+  stats: { display: "flex", flexWrap: "wrap", gap: 4, marginTop: 8, fontSize: 12, color: "var(--text-muted)" } satisfies CSSProperties,
+  accept: (color: string | undefined): CSSProperties => (color ? { color, fontWeight: 600 } : {}),
 } as const;

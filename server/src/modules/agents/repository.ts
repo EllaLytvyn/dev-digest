@@ -1,9 +1,10 @@
-import { and, asc, count, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, avg, count, desc, eq, inArray, isNotNull } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
+import { FINDING_ACCEPTED, FINDING_DISMISSED, countIf } from '../../db/finding-decisions.js';
 import type { CiFailOn, Provider, ReviewStrategy } from '@devdigest/shared';
-import { DEFAULT_AGENT_DESCRIPTION, INITIAL_AGENT_VERSION } from './constants.js';
-import { isConfigChange } from './helpers.js';
+import { DEFAULT_AGENT_DESCRIPTION, DONE_RUN_STATUS, INITIAL_AGENT_VERSION } from './constants.js';
+import { isConfigChange, type AgentRunTotals } from './helpers.js';
 
 /**
  * A2 — agents data-access. Owns `agents`, `agent_versions`, and the
@@ -53,6 +54,53 @@ export interface LinkedSkillRow {
 
 export class AgentsRepository {
   constructor(private db: Db) {}
+
+  /**
+   * Run stats per agent (all agents, or one). Two GROUP BYs: joining findings to
+   * the runs would count a run once per finding.
+   */
+  async runStats(workspaceId: string, agentId?: string): Promise<Map<string, AgentRunTotals>> {
+    const doneRuns = and(
+      eq(t.agentRuns.workspaceId, workspaceId),
+      eq(t.agentRuns.status, DONE_RUN_STATUS),
+      agentId !== undefined ? eq(t.agentRuns.agentId, agentId) : isNotNull(t.agentRuns.agentId),
+    );
+    const [runs, decisions] = await Promise.all([
+      this.db
+        .select({
+          agentId: t.agentRuns.agentId,
+          runs: count(),
+          // avg() of numeric comes back as a string from postgres-js.
+          avgCostUsd: avg(t.agentRuns.costUsd).mapWith(Number),
+        })
+        .from(t.agentRuns)
+        .where(doneRuns)
+        .groupBy(t.agentRuns.agentId),
+      this.db
+        .select({
+          agentId: t.agentRuns.agentId,
+          accepted: countIf(FINDING_ACCEPTED),
+          dismissed: countIf(FINDING_DISMISSED),
+        })
+        .from(t.agentRuns)
+        .innerJoin(t.reviews, eq(t.reviews.runId, t.agentRuns.id))
+        .innerJoin(t.findings, eq(t.findings.reviewId, t.reviews.id))
+        .where(doneRuns)
+        .groupBy(t.agentRuns.agentId),
+    ]);
+    const decided = new Map(decisions.map((d) => [d.agentId, d]));
+    const out = new Map<string, AgentRunTotals>();
+    for (const r of runs) {
+      if (r.agentId === null) continue;
+      out.set(r.agentId, {
+        runs: r.runs,
+        avgCostUsd: r.avgCostUsd,
+        accepted: decided.get(r.agentId)?.accepted ?? 0,
+        dismissed: decided.get(r.agentId)?.dismissed ?? 0,
+      });
+    }
+    return out;
+  }
 
   async list(workspaceId: string): Promise<AgentRow[]> {
     return this.db.select().from(t.agents).where(eq(t.agents.workspaceId, workspaceId));

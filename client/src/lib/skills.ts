@@ -41,6 +41,10 @@ export function previewDocument(skill: { name: string; body: string }): string {
 
 // ---- rates (pull frequency / accept rate) ------------------------------------
 
+/** Accept-rate colour thresholds, in whole percent (design: `50% accept` on the agent card). */
+export const ACCEPT_OK_PCT = 70;
+export const ACCEPT_WARN_PCT = 50;
+
 /** 0..1 rate → whole percent; null/undefined (no data, D10) stays null. */
 export function toPercent(rate: number | null | undefined): number | null {
   return rate == null ? null : Math.round(rate * 100);
@@ -50,6 +54,15 @@ export function toPercent(rate: number | null | undefined): number | null {
 export function formatRate(rate: number | null | undefined): string {
   const pct = toPercent(rate);
   return pct == null ? "—" : `${pct}%`;
+}
+
+/** Accept-rate colour: ≥70% ok, 50–69% warn, <50% crit; no data → undefined (uncoloured). */
+export function acceptColor(rate: number | null | undefined): string | undefined {
+  const pct = toPercent(rate);
+  if (pct == null) return undefined;
+  if (pct >= ACCEPT_OK_PCT) return "var(--ok)";
+  if (pct >= ACCEPT_WARN_PCT) return "var(--warn)";
+  return "var(--crit)";
 }
 
 // ---- line diff (Versions tab) ------------------------------------------------

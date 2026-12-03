@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  acceptColor,
   approxTokens,
   collapseDiff,
   formatRate,
@@ -20,12 +21,21 @@ describe("previewDocument", () => {
   });
 });
 
-describe("formatRate", () => {
+describe("formatRate / acceptColor", () => {
   it("formats rates as whole percent and null as a dash, never 0%", () => {
     expect(formatRate(0.714)).toBe("71%");
     expect(formatRate(0)).toBe("0%");
     expect(formatRate(null)).toBe("—");
     expect(formatRate(undefined)).toBe("—");
+  });
+
+  it("colours accept rate by threshold: ≥70 ok, 50–69 warn, <50 crit, null none", () => {
+    expect(acceptColor(0.7)).toBe("var(--ok)");
+    expect(acceptColor(0.695)).toBe("var(--ok)"); // rounds to 70%, as displayed
+    expect(acceptColor(0.69)).toBe("var(--warn)");
+    expect(acceptColor(0.5)).toBe("var(--warn)");
+    expect(acceptColor(0.49)).toBe("var(--crit)");
+    expect(acceptColor(null)).toBeUndefined();
   });
 });
 

@@ -10,7 +10,7 @@ import type {
 } from '@devdigest/shared';
 import { ValidationError } from '../../platform/errors.js';
 import { AgentsRepository } from './repository.js';
-import { skillIdProblems, toAgentDto, toAgentVersionDto } from './helpers.js';
+import { NO_RUNS, skillIdProblems, toAgentDto, toAgentVersionDto } from './helpers.js';
 
 /**
  * A2 — agents service. Business logic for the Agents tab + Agent Editor.
@@ -57,18 +57,22 @@ export class AgentsService {
   }
 
   async list(workspaceId: string): Promise<Agent[]> {
-    const [rows, counts] = await Promise.all([
+    const [rows, counts, stats] = await Promise.all([
       this.repo.list(workspaceId),
       this.repo.skillCounts(workspaceId),
+      this.repo.runStats(workspaceId),
     ]);
-    return rows.map((row) => toAgentDto(row, counts.get(row.id) ?? 0));
+    return rows.map((row) => toAgentDto(row, counts.get(row.id) ?? 0, stats.get(row.id) ?? NO_RUNS));
   }
 
   async get(workspaceId: string, id: string): Promise<Agent | undefined> {
     const row = await this.repo.getById(workspaceId, id);
     if (!row) return undefined;
-    const counts = await this.repo.skillCounts(workspaceId, id);
-    return toAgentDto(row, counts.get(id) ?? 0);
+    const [counts, stats] = await Promise.all([
+      this.repo.skillCounts(workspaceId, id),
+      this.repo.runStats(workspaceId, id),
+    ]);
+    return toAgentDto(row, counts.get(id) ?? 0, stats.get(id) ?? NO_RUNS);
   }
 
   /** Delete an agent (and its versions/skill-links, via cascade). */

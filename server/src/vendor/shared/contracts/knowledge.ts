@@ -342,6 +342,12 @@ export const Agent = z.object({
   repo_intel: z.boolean().default(true),
   /** Skills linked to the agent — counted from agent_skills, never stored (M2). */
   skill_count: z.number().int().optional(),
+  // ---- computed on read over the agent's finished runs, never stored ----
+  run_count: z.number().int().optional(),
+  /** accepted / (accepted + dismissed) findings; null = none decided yet. */
+  accept_rate: z.number().min(0).max(1).nullish(),
+  /** Average USD per run with a known cost; null = no such run. */
+  avg_cost_usd: z.number().nullish(),
 });
 export type Agent = z.infer<typeof Agent>;
 

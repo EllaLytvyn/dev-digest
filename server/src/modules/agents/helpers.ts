@@ -12,7 +12,7 @@ import type { AgentRow, AgentVersionRow } from './repository.js';
  * Map a persisted agent row to the public `Agent` DTO. `skillCount` (linked
  * skills, computed on read) is included only when the caller supplies it.
  */
-export function toAgentDto(row: AgentRow, skillCount?: number): Agent {
+export function toAgentDto(row: AgentRow, skillCount?: number, runStats?: AgentRunTotals): Agent {
   return {
     id: row.id,
     name: row.name,
@@ -27,6 +27,26 @@ export function toAgentDto(row: AgentRow, skillCount?: number): Agent {
     ci_fail_on: row.ciFailOn as CiFailOn,
     repo_intel: row.repoIntel,
     ...(skillCount !== undefined ? { skill_count: skillCount } : {}),
+    ...(runStats ? toRunStatsDto(runStats) : {}),
+  };
+}
+
+/** Totals over an agent's finished runs. */
+export interface AgentRunTotals {
+  runs: number;
+  avgCostUsd: number | null;
+  accepted: number;
+  dismissed: number;
+}
+
+export const NO_RUNS: AgentRunTotals = { runs: 0, avgCostUsd: null, accepted: 0, dismissed: 0 };
+
+function toRunStatsDto(s: AgentRunTotals): Pick<Agent, 'run_count' | 'accept_rate' | 'avg_cost_usd'> {
+  const decided = s.accepted + s.dismissed;
+  return {
+    run_count: s.runs,
+    accept_rate: decided > 0 ? s.accepted / decided : null,
+    avg_cost_usd: s.avgCostUsd,
   };
 }
 

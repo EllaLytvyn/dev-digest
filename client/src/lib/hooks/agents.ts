@@ -10,6 +10,8 @@ export function useAgents() {
   return useQuery({
     queryKey: queryKeys.agents(),
     queryFn: () => api.get<Agent[]>("/agents"),
+    // Run stats change with every review and every Accept / Dismiss on a finding.
+    refetchOnMount: "always",
   });
 }
 

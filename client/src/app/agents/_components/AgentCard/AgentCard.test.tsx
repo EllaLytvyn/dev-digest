@@ -23,16 +23,17 @@ const AGENT: Agent = {
   version: 1,
 };
 
-function renderWithIntl(ui: React.ReactElement) {
-  const qc = new QueryClient();
-  return render(
-    <QueryClientProvider client={qc}>
+function withIntl(ui: React.ReactElement) {
+  return (
+    <QueryClientProvider client={new QueryClient()}>
       <NextIntlClientProvider locale="en" messages={{ agents: messages }}>
         {ui}
       </NextIntlClientProvider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
 }
+
+const renderWithIntl = (ui: React.ReactElement) => render(withIntl(ui));
 
 describe("AgentCard (smoke)", () => {
   it("renders the agent name, model chip and skill count", () => {
@@ -40,6 +41,20 @@ describe("AgentCard (smoke)", () => {
     expect(screen.getByText("Security Reviewer")).toBeInTheDocument();
     expect(screen.getByText("gpt-4.1")).toBeInTheDocument();
     expect(screen.getByText("3 skills")).toBeInTheDocument();
+  });
+
+  it("shows run stats and the model without its vendor; missing numbers are dashes, not zeros", () => {
+    const { rerender } = renderWithIntl(
+      <AgentCard ag={{ ...AGENT, model: "anthropic/claude-sonnet-4-6", run_count: 36, accept_rate: 0.5, avg_cost_usd: 0.007 }} />,
+    );
+    expect(screen.getByText("claude-sonnet-4-6")).toHaveAttribute("title", "anthropic/claude-sonnet-4-6");
+    expect(screen.getByText("36 runs")).toBeInTheDocument();
+    expect(screen.getByText("50% accept")).toBeInTheDocument();
+    expect(screen.getByText("$0.007 avg")).toBeInTheDocument();
+    rerender(withIntl(<AgentCard ag={{ ...AGENT, run_count: 1, accept_rate: null, avg_cost_usd: null }} />));
+    expect(screen.getByText("1 run")).toBeInTheDocument();
+    expect(screen.getByText("— accept")).toBeInTheDocument();
+    expect(screen.getByText("— avg")).toBeInTheDocument();
   });
 
   it("uses the singular for one linked skill", () => {

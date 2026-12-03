@@ -4,6 +4,7 @@ import { startPg, dockerAvailable, type PgFixture } from './helpers/pg.js';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/platform/config.js';
 import { seed } from '../src/db/seed.js';
+import type { Agent } from '@devdigest/shared';
 import * as t from '../src/db/schema.js';
 import { MockGitClient, MockGitHubClient } from '../src/adapters/mocks.js';
 
@@ -83,6 +84,51 @@ d('agents ⇄ skills (M2)', () => {
     expect(res.statusCode).toBe(200);
     return (res.json() as { skill_id: string }[]).map((l) => l.skill_id);
   }
+
+  it('GET /agents and GET /agents/:id carry run stats over finished runs only', async () => {
+    const app = await makeApp();
+    const agent = await mkAgent(app, 'Measured');
+    const bare = await mkAgent(app, 'Never ran');
+    const [repo] = await pg.handle.db
+      .insert(t.repos)
+      .values({ workspaceId, owner: 'o', name: 'stats', fullName: 'o/stats' })
+      .returning();
+    const [pr] = await pg.handle.db
+      .insert(t.pullRequests)
+      .values({ workspaceId, repoId: repo!.id, number: 1, title: 't', author: 'a', branch: 'b', base: 'main', headSha: 's' })
+      .returning();
+    const run = async (status: string, costUsd: number | null) => {
+      const [row] = await pg.handle.db
+        .insert(t.agentRuns)
+        .values({ workspaceId, agentId: agent.id, prId: pr!.id, status, costUsd })
+        .returning();
+      return row!.id;
+    };
+    const first = await run('done', 0.01);
+    await run('done', 0.03);
+    await run('done', null); // unknown cost: counted as a run, not in the average
+    await run('failed', 5);
+    const [review] = await pg.handle.db
+      .insert(t.reviews)
+      .values({ workspaceId, prId: pr!.id, agentId: agent.id, runId: first, kind: 'review' })
+      .returning();
+    const now = new Date();
+    const finding = { reviewId: review!.id, file: 'a.ts', startLine: 1, endLine: 1, severity: 'WARNING' as const, category: 'bug' as const, title: 't', rationale: 'r', confidence: 1 };
+    await pg.handle.db.insert(t.findings).values([
+      { ...finding, acceptedAt: now },
+      { ...finding, dismissedAt: now },
+      { ...finding, dismissedAt: now },
+      { ...finding, dismissedAt: now },
+      finding, // not decided
+    ]);
+
+    const list = (await app.inject({ method: 'GET', url: '/agents' })).json() as Agent[];
+    const expected = { run_count: 3, accept_rate: 0.25, avg_cost_usd: 0.02 };
+    expect(list.find((a) => a.id === agent.id)).toMatchObject(expected);
+    expect((await app.inject({ method: 'GET', url: `/agents/${agent.id}` })).json()).toMatchObject(expected);
+    expect(list.find((a) => a.id === bare.id)).toMatchObject({ run_count: 0, accept_rate: null, avg_cost_usd: null });
+    await app.close();
+  });
 
   it('GET /agents and GET /agents/:id carry the computed skill_count', async () => {
     const app = await makeApp();
