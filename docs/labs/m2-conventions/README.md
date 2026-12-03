@@ -5,6 +5,7 @@
 | [`PR.md`](./PR.md) | опис PR і результат досліду |
 | `breaking-change.md`, `response-schema.md`, `semver-discipline.md` | скіли, створені вручну |
 | `deprecation-policy.md` | скіл для імпорту |
+| [`v2/`](./v2/README.md) | тексти й кроки, щоб створити агента і скіли v2 на UI |
 | [промпт агента](../../agent-prompts/api-contract-reviewer.md) | API Contract Reviewer |
 
 ## Сценарій відео (1–3 хвилини)
