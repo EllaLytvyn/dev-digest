@@ -50,6 +50,9 @@ Register `@next/next` in a config object without `files`, and don't list `*.conf
 ### 2026-11-24 · "Updating a style property during rerender (borderColor) when a conflicting property is set (borderLeftColor)"
 `borderColor` / `borderWidth` are shorthands too: style a card with per-side longhands (`borderTopColor`…`borderLeftColor`) when one side differs and the colour changes on rerender (focus). Evidence: `src/app/repos/[repoId]/pulls/[number]/_components/FindingCard/styles.ts:10` (`s.card`).
 
+### 2026-12-03 · Safari: one click on a ticked checkbox toggles it twice
+Put `pointerEvents: "none"` on an icon that a click unmounts inside a `<label>`-wrapped button — React removes it before the label acts, so WebKit clicks the button again (two saves, the tick stays); Chrome does not show it and scripted `el.click()` was not how it was caught, so check with real mouse events in WebKit. Evidence: `src/vendor/ui/kit/Checkbox.tsx` / two POSTs to `/agents/:id/skills` per click.
+
 ## Session Notes
 <!-- ### YYYY-MM-DD — 2–3 sentence summary -->
 

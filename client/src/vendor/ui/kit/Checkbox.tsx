@@ -39,7 +39,9 @@ export function Checkbox({
           padding: 0,
         }}
       >
-        {checked && <Icon.Check size={11} style={{ color: "#fff" }} />}
+        {/* The click must land on the button: unticking removes this icon, and Safari then
+            no longer sees the click as inside the button, so the <label> clicks it again. */}
+        {checked && <Icon.Check size={11} style={{ color: "#fff", pointerEvents: "none" }} />}
       </button>
       {label}
     </label>
