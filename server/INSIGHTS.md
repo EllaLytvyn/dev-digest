@@ -65,6 +65,12 @@ Supersedes: the session note that describes `routing.json` / `report.mjs`. Run `
 ### 2026-12-03 · pr-self-review follows the course layout (SKILL.md + routing.md + gate.md)
 Supersedes: "pr-self-review is SKILL.md + self-review.mjs + gate.mjs". Procedure in `SKILL.md`, scope and file→skill map in `routing.md`, checks/catalog/state in `gate.md`; the hook is `scripts/check-gate.sh` and both it and `scripts/checks.mjs` hash the diff via the one `scripts/diff-hash.sh`, writing/reading `.pr-self-review.json`. Evidence: `.claude/skills/pr-self-review/`, `.claude/settings.json` (PreToolUse).
 
+### 2026-12-03 · RunBus: complete() can run before the runner stops
+Supersedes: "RunBus drops a completed run's buffer after the retention window". Never clear run state in `complete()` — `cancelRun` completes the bus while the runner is still live, so clearing the cancel flag there un-cancelled the run, and a fixed eviction timer deleted the buffer under a still-publishing runner (`buffers.get(runId)!` → TypeError, trace lost). Eviction now waits for `retentionMs` of no publishes and drops buffer, seq and the cancel flag together. Evidence: `src/platform/sse.ts` (`scheduleEviction`), `test/run-bus.test.ts`.
+
+### 2026-12-03 · RunBus never evicts the cancel flag; the executor skips cancelled queued agents
+Supersedes: "RunBus: complete() can run before the runner stops" (it said the flag is dropped with the buffer). Keep `cancelled` for the process lifetime — a queued agent cancelled behind a slow one publishes nothing, so a quiet-timer eviction re-enabled it and it ran, overwriting 'cancelled' with 'done'; `executeRuns` now skips a job whose run is already cancelled, and `publish()` after completion buffers without creating an emitter. Evidence: `src/platform/sse.ts` (`publish`, `scheduleEviction`), `src/modules/reviews/run-executor.ts` (`executeRuns` loop), `test/run-bus.test.ts`.
+
 ## Tool & Library Notes
 <!-- dependency quirks -->
 

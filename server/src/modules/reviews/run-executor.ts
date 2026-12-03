@@ -106,6 +106,12 @@ export class ReviewRunExecutor {
     runLog.info(`Diff ready — ${diff.files.length} changed file(s); starting ${jobs.length} agent run(s)`);
 
     for (const { agent, runId } of jobs) {
+      // Cancelled while queued behind an earlier agent: cancelRun already marked the row
+      // and completed the bus — don't start it (it would overwrite 'cancelled' with 'done').
+      if (this.container.runBus.isCancelled(runId)) {
+        logger?.info({ runId, agent: agent.name }, `review: agent "${agent.name}" skipped — cancelled before start`);
+        continue;
+      }
       const agentStart = Date.now();
       logger?.info(
         { runId, agent: agent.name, provider: agent.provider, model: agent.model, prId: pull.id },
