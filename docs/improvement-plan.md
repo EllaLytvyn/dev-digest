@@ -211,7 +211,7 @@ pnpm 10. Це свідомо (див. коментарі в CI), але в AGENT
 | # | Статус | Примітка |
 |---|---|---|
 | 1 | ✅ | Транзакції в `agents`, `deleteAgentRun`, repo-intel (`replaceAllSymbols`, `replace*`), деталі PR. Тест `server/test/transactions.it.test.ts` падає на старому коді (5 паралельних змін → версія 3 замість 6) |
-| 2 | ✅ | Копії зведено (серверна — еталон), `scripts/check-shared-sync.sh` + `.github/workflows/shared-sync.yml` |
+| 2 | ↩️ | Відкочено: контракти не змінюємо без узгодження; копії й далі розходяться, CI-перевірку прибрано |
 | 3 | ✅ | Міграція `0012`: 6 індексів на FK |
 | 4 | ✅ | `pulls` / `polling` → `PullsRepository` + `PullsService`; baseline depcruise 15 → 11 |
 | 5 | ✅ | Один `syncFromGitHub`; GET лишився з побічним ефектом (поведінку збережено). Poll тепер теж пише `opened_at` |
@@ -230,7 +230,7 @@ pnpm 10. Це свідомо (див. коментарі в CI), але в AGENT
 | 18 | ✅ | Діапазон > 300 рядків відкидається; `reviewer-core/test/grounding.test.ts`. `reduce.ts` досі без тестів |
 | 19 | ✅ | Задокументовано в кореневому `AGENTS.md` |
 
-Міграцію `0012` застосовано до dev-бази (`pnpm db:migrate`, 13 записів у `drizzle.__drizzle_migrations`). Після завершення паралельних сесій усі перевірки прогнано повторно, усе зелене: unit 185, integration 32, reviewer-core 28, client 69, `next build`, e2e 7/7, depcruise і shared-sync.
+Міграцію `0012` застосовано до dev-бази (`pnpm db:migrate`, 13 записів у `drizzle.__drizzle_migrations`). Після завершення паралельних сесій усі перевірки прогнано повторно, усе зелене: unit 185, integration 32, reviewer-core 28, client 69, `next build`, e2e 7/7, depcruise.
 
 ## Рішення щодо відкладених пунктів (2026-12-02)
 
@@ -262,3 +262,12 @@ pnpm 10. Це свідомо (див. коментарі в CI), але в AGENT
   контракті `knowledge.ts` є поле `diagram`.
 
 Після цих змін усе зелене: lint, typecheck, client 69, server unit 185, `next build`, e2e 7/7.
+
+## Відкат пункту #2 (2026-12-03)
+
+Зведення двох копій `@devdigest/shared` відкочено: зміна контрактів — зона do-not-touch і потребує
+узгодження. Файли `vendor/shared` повернуто до стану `origin/main`, а `scripts/check-shared-sync.sh`
+і `.github/workflows/shared-sync.yml` прибрано, бо з розбіжними копіями ця перевірка завжди падала б.
+Клієнтська копія відстає від серверної в `adapters.ts`, `contracts/eval-ci.ts`, `contracts/knowledge.ts`
+і `contracts/productionize.ts`; `trace.ts` відрізняється лише коментарями. Зводити їх — окремим
+узгодженим PR.

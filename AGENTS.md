@@ -16,8 +16,9 @@ After a meaningful session, run `/engineering-insights` to update the module's I
   per package. Cross-package code is shared via tsconfig path aliases.
 - Use pnpm 10 (pnpm 12 fails on ignored build scripts) in `server/` and `client/`.
   `reviewer-core/` and `e2e/` use **npm** (`package-lock.json`, `npm ci`) — CI relies on that.
-- `@devdigest/shared` is two copies (`server/` + `client/src/vendor/shared`); edit both identically —
-  `./scripts/check-shared-sync.sh` (CI `shared-sync.yml`) fails on drift.
+- `@devdigest/shared` is two copies (`server/` + `client/src/vendor/shared`); edit both identically.
+  They already drift (`diff -rq server/src/vendor/shared client/src/vendor/shared`) — reconciling
+  them is a coordinated contract change, not a drive-by fix.
 - ESM: relative imports carry the `.js` extension.
 - Project path contains spaces — never compare `import.meta.url` to `file://${argv[1]}`;
   use `pathToFileURL(argv[1]).href`.
