@@ -6,7 +6,7 @@ import * as schema from '../../db/schema.js';
 import type { AgentRow } from '../../db/rows.js';
 import type { ReviewRepository, FindingRow, PullRow, ReviewRow } from './repository.js';
 import { REVIEW_STRATEGY } from './constants.js';
-import { taskLine } from './helpers.js';
+import { renderSkill, selectPromptSkills, taskLine } from './helpers.js';
 import { loadDiff } from './diff-loader.js';
 
 /** Thrown by a run when the user cancels it mid-flight (between map files). */
@@ -106,6 +106,12 @@ export class ReviewRunExecutor {
     runLog.info(`Diff ready — ${diff.files.length} changed file(s); starting ${jobs.length} agent run(s)`);
 
     for (const { agent, runId } of jobs) {
+      // Cancelled while queued behind an earlier agent: cancelRun already marked the row
+      // and completed the bus — don't start it (it would overwrite 'cancelled' with 'done').
+      if (this.container.runBus.isCancelled(runId)) {
+        logger?.info({ runId, agent: agent.name }, `review: agent "${agent.name}" skipped — cancelled before start`);
+        continue;
+      }
       const agentStart = Date.now();
       logger?.info(
         { runId, agent: agent.name, provider: agent.provider, model: agent.model, prId: pull.id },
@@ -184,6 +190,37 @@ export class ReviewRunExecutor {
 
       const task = taskLine(pull) + rankNote;
 
+      // Skills linked to this agent (ordered by agent_skills.order), only the
+      // globally enabled ones — each becomes its own `### name` sub-block of the
+      // prompt's "## Skills / rules" section. Disabled skills are neither
+      // injected nor named in the log.
+      const linked = await this.agents.linkedSkills(agent.id);
+      const { active: activeSkills, skipped: skippedSkills } = selectPromptSkills(
+        linked.map((l) => l.skill),
+      );
+      const skills = activeSkills.map(renderSkill);
+      if (skills.length > 0) {
+        const tokens = this.container.tokenizer.count(skills.join('\n\n'));
+        runLog.info(
+          `Skills: ${skills.length} attached — ${activeSkills.map((sk) => sk.name).join(', ')} (~${tokens} tokens)`,
+        );
+      } else {
+        runLog.info('Skills: none attached');
+      }
+      if (skippedSkills > 0) runLog.info(`Skills: ${skippedSkills} linked but disabled — not injected`);
+
+      // M2 — record EVERY linked skill (injected or not) with the version it had
+      // now, before the model call: makes the run reproducible and feeds Stats.
+      await this.repo.recordRunSkills(
+        runId,
+        linked.map((l, position) => ({
+          skillId: l.skill.id,
+          skillVersion: l.skill.version,
+          position,
+          injected: l.skill.enabled,
+        })),
+      );
+
       // ---- Engine: assemble → single-pass → grounding -----------------------
       // The pure review pipeline lives in @devdigest/reviewer-core (shared with
       // the CI runner). The service owns only I/O: repo-intel context resolution
@@ -205,6 +242,8 @@ export class ReviewRunExecutor {
         // truncates it. Omitted when the PR has no body.
         ...(pull.body ? { prDescription: pull.body } : {}),
         task,
+        // Linked + enabled skill blocks; assemblePrompt omits the section when empty.
+        ...(skills.length > 0 ? { skills } : {}),
         sessionId: `${repo.owner}/${repo.name}#${pull.number}:${agent.name}`,
         onEvent: (e) => runLog.event(e.kind, e.msg, e.data),
         checkCancelled: () => {
@@ -271,7 +310,13 @@ export class ReviewRunExecutor {
           findings: findingRows.length,
           grounding,
         },
-        prompt_assembly: outcome.assembly,
+        prompt_assembly: {
+          ...outcome.assembly,
+          // Tokens the skills block adds (cl100k_base ≈ the UI's "~"); null without skills.
+          skills_tokens: outcome.assembly.skills
+            ? this.container.tokenizer.count(outcome.assembly.skills)
+            : null,
+        },
         tool_calls: outcome.chunks.map((c) => ({
           tool: 'review_file',
           args: c.label,
@@ -426,7 +471,14 @@ export class ReviewRunExecutor {
         source: 'local',
       },
       stats: { duration_ms: durationMs, tokens_in: 0, tokens_out: 0, cost_usd: null, findings: 0, grounding },
-      prompt_assembly: { system: agent.systemPrompt, skills: null, memory: null, specs: null, user: '' },
+      prompt_assembly: {
+        system: agent.systemPrompt,
+        skills: null,
+        skills_tokens: null,
+        memory: null,
+        specs: null,
+        user: '',
+      },
       tool_calls: [],
       raw_output: '',
       memory_pulled: [],

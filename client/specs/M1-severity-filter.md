@@ -129,7 +129,7 @@ const toggle = (sev: Severity) => setSevFilter((cur) => (cur === sev ? null : se
 | P2-2 | AND з Hide low confidence | unit + RTL |
 | P2-3 | Кольори з `SEV` | code review |
 | P2-4 | Тести; `pnpm test`, `pnpm typecheck` зелені | CI-локально в `client/` |
-| P2-5…8 | INSIGHTS, CLAUDE.md, 5 фаз і звіт рев'юверів у PR | Completion |
+| P2-5…8 | INSIGHTS, AGENTS.md, 5 фаз і звіт рев'юверів у PR | Completion |
 | P3-1 | Активний рівень виділений, інші приглушені, один активний, повторний клік знімає | RTL (`aria-pressed`) + скріншот |
 | P3-2 | `0` не ламає рядок | RTL + вручну |
 | P3-3 | Порожній стан | RTL |

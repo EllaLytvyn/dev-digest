@@ -69,6 +69,21 @@ function makeRepoStub(opts: {
     insertReferences: async (rows: unknown[]) => {
       references.push(...rows);
     },
+    replaceAllSymbols: async (_repoId: string, syms: unknown[], refs: unknown[]) => {
+      await stub.deleteAllForRepo();
+      await stub.insertSymbols(syms);
+      await stub.insertReferences(refs);
+    },
+    replaceSymbolsForFiles: async (
+      repoId: string,
+      paths: string[],
+      syms: unknown[],
+      refs: unknown[],
+    ) => {
+      await stub.deleteForFiles(repoId, paths);
+      await stub.insertSymbols(syms);
+      await stub.insertReferences(refs);
+    },
     upsertIndexState: async (s: {
       repoId: string;
       lastIndexedSha: string;

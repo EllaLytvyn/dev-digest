@@ -10,9 +10,7 @@ import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import { Icon, SEV, CategoryTag, MonoLink, ConfidenceNum, type Category } from "@devdigest/ui";
 import type { FindingRecord, Severity } from "@devdigest/shared";
-import { countBySeverity, visibleFindings } from "@/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/helpers";
-import { FILTER_SEVERITIES } from "@/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/constants";
-import { lineLabel } from "@/app/repos/[repoId]/pulls/[number]/_components/FindingCard/helpers";
+import { FILTER_SEVERITIES, countBySeverity, lineLabel, visibleFindings } from "@/lib/findings";
 import { githubBlobUrl } from "@/lib/github-urls";
 import { POPOVER_WIDTH, s } from "./styles";
 

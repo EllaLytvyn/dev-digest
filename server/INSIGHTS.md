@@ -17,6 +17,9 @@ Store USD in `numeric(p,s, { mode: 'number' })`, not `doublePrecision` — float
 ### 2026-11-24 · Reviewing the seeded PR #482 always returns 0 findings
 Its repo is never cloned, so the review falls back to `pr_files.patch`, which the seed leaves NULL → the agents get an empty diff. To test findings, write unified-diff hunks into `pr_files.patch` (and reset `pull_requests.last_reviewed_sha` to put the PR back in "Needs review"). Evidence: `src/modules/reviews/diff-loader.ts:37` (`diffFromPrFiles`), `src/db/seed.ts:120`, `src/modules/pulls/status.ts:51` (`deriveReviewStatus`).
 
+### 2026-12-02 · Read-then-write agent version bump lost concurrent edits
+Don't compute `version + 1` from a plain read and update in a separate statement: 5 parallel `AgentsRepository.update` calls ended at version 3 (not 6) with snapshots missing. Do the read with `.for('update')` inside the same `db.transaction` as the update and the `agent_versions` snapshot. Evidence: `src/modules/agents/repository.ts` (`update`), `test/transactions.it.test.ts` ("concurrent config edits").
+
 ## Codebase Patterns
 <!-- non-default conventions, architecture decisions + their reason -->
 
@@ -32,11 +35,71 @@ When changing which PR fields are imported, update BOTH `GET /repos/:id/pulls` (
 ### 2026-11-24 · Review runs bypass JobRunner and run agents sequentially
 Don't look for review runs in the `jobs` table or expect retry/concurrency limits: `runReview` creates `agent_runs` rows, returns run ids, then fires `void executor.executeRuns(...)`, which awaits agents one by one; crash recovery is only the boot-time stale-run reaper. Evidence: `src/modules/reviews/service.ts:133` (`runReview`), `src/modules/reviews/run-executor.ts:108` (`executeRuns`).
 
+### 2026-12-02 · Layer boundaries are CI-checked with a shrink-only baseline
+Before adding an import across layers, run `pnpm exec depcruise src ../reviewer-core/src --config .dependency-cruiser.cjs --ignore-known` and fix the code — never regenerate `.dependency-cruiser-known-violations.json` to hide a new violation (it froze 15 existing ones: Drizzle in pulls/polling/settings/workspace routes, adapters importing repo-intel constants). Evidence: `server/.dependency-cruiser.cjs` (`forbidden`), `.github/workflows/server-unit.yml` ("Architecture boundaries").
+
+### 2026-12-02 · New services get narrow deps, not the Container
+Give a new service an explicit deps object typed by ports (`{ repo, github, jobs }`) instead of `Container` — passing the container is a service locator that hides dependencies; existing services migrate only when touched. Evidence: `src/modules/repo-intel/service.ts` (`RepoIntelService`, 15 `this.container.*` uses).
+
+### 2026-12-02 · PR-list sync has one home: PullsService.syncFromGitHub
+Supersedes: "PR-list sync from GitHub is duplicated in two routes". Change imported PR fields only in `PullsRepository.upsertFromList` — both `GET /repos/:id/pulls` and `POST /repos/:id/poll` call `PullsService.syncFromGitHub`, and modules get the repo via `container.pullsRepo`. Evidence: `src/modules/pulls/service.ts` (`syncFromGitHub`), `src/modules/polling/routes.ts`.
+
+### 2026-12-02 · @devdigest/shared copies are now CI-checked
+Supersedes: "@devdigest/shared is two hand-synced copies" (they were reconciled; the server copy is the reference). Still edit both copies, then run `./scripts/check-shared-sync.sh` — CI `shared-sync.yml` fails on any drift. Evidence: `scripts/check-shared-sync.sh`, `.github/workflows/shared-sync.yml`.
+
+### 2026-12-02 · Multi-statement writes run in one repository-level transaction
+Wrap delete-then-insert / write-then-snapshot sequences in `this.db.transaction` inside the repository method, passing helpers an `Exec = Db | Tx` handle — otherwise a failed insert leaves the old rows deleted (e.g. an empty repo index, an agent with no skills). Evidence: `src/modules/agents/repository.ts` (`Exec`, `setSkills`), `src/modules/pulls/repository.ts` (`replaceDetail`), `test/transactions.it.test.ts`.
+
+### 2026-12-02 · RunBus drops a completed run's buffer after the retention window
+Supersedes the Open Question on the RunBus leak. Expect `buffer(runId)` to be empty `COMPLETED_RUN_RETENTION_MS` (10 min) after `complete()` — persist the trace before completing (as `run-executor` does); only the run id stays in `completed` so late SSE subscribers still end. Evidence: `src/platform/sse.ts` (`RunBus.complete`), `test/run-bus.test.ts`.
+
+### 2026-12-02 · Fire-and-forget promises must be marked `void`
+Await a promise, `.catch` it, or write `void promise` when dropping it is deliberate — `pnpm lint` (typescript-eslint `no-floating-promises`, type-aware) fails CI on an unmarked one. Layering stays with dependency-cruiser, not ESLint. Evidence: `server/eslint.config.mjs`, `src/server.ts` (`void main()`), `.github/workflows/server-unit.yml` (lint step).
+
+### 2026-12-03 · @devdigest/shared copies still drift; no CI sync check
+Supersedes: the entry that says CI `shared-sync.yml` fails on drift — the reconciliation and the check were reverted (contract changes need coordination). Edit both copies identically and compare with `diff -rq server/src/vendor/shared client/src/vendor/shared`; the client copy lags in `adapters.ts`, `eval-ci.ts`, `knowledge.ts`, `productionize.ts`. Evidence: `AGENTS.md` (shared copies), `docs/improvement-plan.md` (Відкат пункту #2).
+
+### 2026-12-03 · pr-self-review is SKILL.md + self-review.mjs + gate.mjs
+Supersedes: the session note that describes `routing.json` / `report.mjs`. Run `self-review.mjs scope → checks → record`; buckets are per changed surface (ui, backend, tests, infra), and `checks` keeps the deterministic rules (secrets, one-sided `@devdigest/shared`, edited/hand-written migrations, grown depcruise baseline) because the LLM pass skips vendor, migrations, `*.md` and data JSON. Evidence: `.claude/skills/pr-self-review/scripts/self-review.mjs` (`deterministic`), `SKILL.md`.
+
+### 2026-12-03 · pr-self-review follows the course layout (SKILL.md + routing.md + gate.md)
+Supersedes: "pr-self-review is SKILL.md + self-review.mjs + gate.mjs". Procedure in `SKILL.md`, scope and file→skill map in `routing.md`, checks/catalog/state in `gate.md`; the hook is `scripts/check-gate.sh` and both it and `scripts/checks.mjs` hash the diff via the one `scripts/diff-hash.sh`, writing/reading `.pr-self-review.json`. Evidence: `.claude/skills/pr-self-review/`, `.claude/settings.json` (PreToolUse).
+
+### 2026-12-03 · RunBus: complete() can run before the runner stops
+Supersedes: "RunBus drops a completed run's buffer after the retention window". Never clear run state in `complete()` — `cancelRun` completes the bus while the runner is still live, so clearing the cancel flag there un-cancelled the run, and a fixed eviction timer deleted the buffer under a still-publishing runner (`buffers.get(runId)!` → TypeError, trace lost). Eviction now waits for `retentionMs` of no publishes and drops buffer, seq and the cancel flag together. Evidence: `src/platform/sse.ts` (`scheduleEviction`), `test/run-bus.test.ts`.
+
+### 2026-12-03 · RunBus never evicts the cancel flag; the executor skips cancelled queued agents
+Supersedes: "RunBus: complete() can run before the runner stops" (it said the flag is dropped with the buffer). Keep `cancelled` for the process lifetime — a queued agent cancelled behind a slow one publishes nothing, so a quiet-timer eviction re-enabled it and it ran, overwriting 'cancelled' with 'done'; `executeRuns` now skips a job whose run is already cancelled, and `publish()` after completion buffers without creating an emitter. Evidence: `src/platform/sse.ts` (`publish`, `scheduleEviction`), `src/modules/reviews/run-executor.ts` (`executeRuns` loop), `test/run-bus.test.ts`.
+
+### 2026-12-03 · agent_run_skills rows exist for failed and cancelled runs too
+Filter `agent_runs.status = 'done'` in every query over `agent_run_skills` — the executor writes the rows before the model call, so unfinished runs have them as well. Evidence: `src/modules/reviews/run-executor.ts` (`recordRunSkills` call), `src/modules/skills/repository.ts` (`inWindow`).
+
+### 2026-12-03 · Delete-then-insert replace races on the primary key
+Lock the parent row (`.for('no key update')`) before a delete+insert replace of link rows — a transaction alone is not enough: two overlapping `setSkills` calls both insert the same rows and one fails. Evidence: `src/modules/agents/repository.ts` (`setSkills`) / `test/agents-skills.it.test.ts` ("parallel saves").
+
 ## Tool & Library Notes
 <!-- dependency quirks -->
 
 ### 2026-11-23 · pnpm 12 fails install on ignored build scripts
 pnpm 12 turns ignored build scripts (esbuild, ssh2, cpu-features, protobufjs) into a hard error `ERR_PNPM_IGNORED_BUILDS`; pnpm 10 only warns. → Use pnpm 10 (`npm i -g pnpm@10`). Evidence: `./scripts/dev.sh` output at "installing deps in server".
+
+### 2026-12-02 · A wrong depcruise regex passes silently
+After adding or editing a rule in `.dependency-cruiser.cjs`, prove it fires with a throwaway file that violates it, then delete the file — a mistyped `path`/`pathNot` simply matches nothing and reports "no violations". Evidence: probe files `src/modules/repos/zz-probe.ts`, `src/vendor/shared/zz-probe.ts` triggered all 6 targeted rules.
+
+### 2026-12-02 · depcruise baseline stops matching with symlinked node_modules
+Don't run the boundary check in a git worktree whose `node_modules` is a symlink to the main checkout: resolved `to` paths become `../../…/Users/…/server/node_modules/drizzle-orm/…`, `--ignore-known` no longer matches the baseline, and every frozen violation is reported as new. Use a real install, or treat such a run as a false failure. Evidence: `depcruise … --ignore-known --output-type json` in a scratch worktree reported 7 "new" violations against 0 in the main checkout.
+
+### 2026-12-03 · A diff hash must not change when the same content is committed
+Hash base sha + `git write-tree` of a throwaway index (`GIT_INDEX_FILE=tmp git add -A`) instead of `git diff "$BASE"` + untracked file contents — the latter flips when a new file goes from untracked to committed, so every commit after a review made the pr-self-review PASS "stale". Evidence: `.claude/skills/pr-self-review/scripts/diff-hash.sh`.
+
+### 2026-12-03 · server typecheck does not cover test/ and scripts/
+Run the tests (or a temporary tsconfig that extends this one) after editing `test/` or `scripts/` — `tsconfig.json` includes only `src/**`, so `pnpm typecheck` stays green on type errors there. Evidence: `server/tsconfig.json` (`include`), `scripts/fixture-test-quality-pr.ts`.
+
+### 2026-12-03 · fflate unzipSync: put every zip limit in `filter`
+Check entry count and sizes inside the `filter` callback — it sees every central-directory entry before anything is inflated, and a wanted entry is inflated into a buffer of exactly `originalSize`, so the check also bounds memory. Evidence: `src/adapters/archive/index.ts` (`readZip`), `test/archive-adapter.test.ts`.
+
+### 2026-12-03 · Drizzle throws "No values to set" on an empty update
+Return early when every optional field of a patch is absent — `.set({})` throws and the route answers 500. Evidence: `src/modules/skills/repository.ts` (`update`) / "No values to set".
 
 ## Recurring Errors & Fixes
 <!-- error → cause → fix -->
@@ -48,17 +111,34 @@ Script prints nothing and the DB stays empty → API fails with `relation "users
 <!-- ### YYYY-MM-DD — 2–3 sentence summary -->
 
 ### 2026-11-23
-Booted the app from zero (pnpm 10, Docker, freed ports 3000/3001) and fixed the silent migrate/seed no-op. Created the CLAUDE.md hierarchy (root + 4 packages) with per-package docs/, specs/, INSIGHTS.md and the `engineering-insights` skill.
+Booted the app from zero (pnpm 10, Docker, freed ports 3000/3001) and fixed the silent migrate/seed no-op. Created the AGENTS.md hierarchy (root + 4 packages) with per-package docs/, specs/, INSIGHTS.md and the `engineering-insights` skill.
 
 ### 2026-11-23 — M1 Run Cost Badge
 Persisted per-run cost (`agent_runs.cost_usd`, migrations 0010+0011) and exposed it on `GET /pulls/:id/runs`, the run trace and a per-PR sum on `GET /repos/:id/pulls`. Reviewed against the project skills afterwards: switched the column from double precision to numeric per `postgresql-table-design`.
 
 ### 2026-11-24 — onboarding & context review
-Read-only walkthrough of the architecture (DI container, modules, RunBus/SSE, review executor, repo-intel context slots) and drafted the CLAUDE.md/docs/spec/INSIGHTS layout. No code changed; findings recorded as patterns and open questions below.
+Read-only walkthrough of the architecture (DI container, modules, RunBus/SSE, review executor, repo-intel context slots) and drafted the AGENTS.md/docs/spec/INSIGHTS layout. No code changed; findings recorded as patterns and open questions below.
+
+### 2026-12-02 — Onion Architecture skill
+Created skill `onion-architecture` (layer map, per-tool rules, decision table) and encoded it in `server/.dependency-cruiser.cjs`, run in CI with a baseline of 15 existing violations. Decisions: narrow deps for new services, boy-scout fixes on touch, `reviewer-core/src/llm/` as the only SDK exception in the core.
+
+### 2026-12-02 — PR Self Review skill
+Created the manual-only, read-only skill `pr-self-review` (`.claude/skills/pr-self-review/`). It routes the local diff to the project skills via `routing.json`, runs tsc and `depcruise --ignore-known`, verifies criticals with a read-only subagent, and a script (`report.mjs`) decides PASS/BLOCKED/INCOMPLETE. `gate.mjs` can serve as a PreToolUse or pre-push hook; no hook is installed yet.
+
+### 2026-12-02 — improvement plan, sprint 1–2
+Executed `docs/improvement-plan.md` items: transactions (agents, run delete, repo-intel, PR detail), FK indexes + numeric `cost_usd` for `ci_runs`/`eval_runs` (migration `0012`), pulls/polling moved to repository + service (baseline 15 → 11), RunBus buffer eviction, shared copies reconciled + CI check. The dev DB still needs `pnpm db:migrate` for `0012`; review-run concurrency (JobRunner) was left for a team decision.
+
+### 2026-12-03 — M2 Skills
+Built the `skills` module (CRUD, body versions, 30-day stats, .md/.zip import saved disabled), skill counts and the workspace check on `/agents/:id/skills`, and `agent_run_skills` (migration `0013`). Spec: `server/specs/M2-skills.md`; Evals stay disabled until L06 and a skill change still does not bump the agent version.
 
 ## Open Questions
 <!-- unresolved items, conflicting entries to review -->
 
-- Unverified conventions from the course slides: do domain tables carry `workspace_id` with a base-repository guard? Is repo-intel accessed only via a `container.repoIntel.*` facade? Confirm in `src/platform/container.ts` before adding to `server/CLAUDE.md`.
+- Unverified conventions from the course slides: do domain tables carry `workspace_id` with a base-repository guard? Is repo-intel accessed only via a `container.repoIntel.*` facade? Confirm in `src/platform/container.ts` before adding to `server/AGENTS.md`.
 - `ci_runs.cost_usd` and eval `cost_usd` are still `double precision` while `agent_runs.cost_usd` is now `numeric(14,10)` — align them before L08 aggregates join run costs across these tables?
 - 2026-11-24 · `RunBus.complete()` deletes only the emitter; `buffers`, `seq` and `completed` are never cleared, so every run's full event log stays in memory for the process lifetime. Is this a real leak on long-running dev servers — add a TTL eviction? Evidence: `src/platform/sse.ts` (`RunBus.complete`).
+- 2026-12-02 · `server/tsconfig.json` uses `moduleResolution: "Bundler"`, so `tsc` accepts a relative import without `.js`; does `node dist/server.js` then fail with ERR_MODULE_NOT_FOUND (unverified, `pnpm dev` via tsx works either way)? If yes, add a lint/depcruise rule instead of relying on review (`pr-self-review` rule `TS-11`).
+
+### 2026-12-02 · How to parallelize review runs in M7
+Unverified recommendation: keep execution in `RunExecutor` with a bounded `PQueue` and retry only transient LLM errors, rather than moving runs into `JobRunner`, whose whole-handler retry would re-call the LLM (double cost) and duplicate the run's own status/trace/cancel/reaper. Confirm when M7 is built. Evidence: `src/modules/reviews/run-executor.ts` (`executeRuns` loop), `src/platform/jobs.ts` (`JobRunner`), `docs/improvement-plan.md` (Рішення #8).
+

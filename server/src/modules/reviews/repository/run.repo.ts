@@ -80,14 +80,17 @@ export async function deleteAgentRun(
   workspaceId: string,
   runId: string,
 ): Promise<boolean> {
-  await db
-    .delete(t.reviews)
-    .where(and(eq(t.reviews.runId, runId), eq(t.reviews.workspaceId, workspaceId)));
-  const rows = await db
-    .delete(t.agentRuns)
-    .where(and(eq(t.agentRuns.id, runId), eq(t.agentRuns.workspaceId, workspaceId)))
-    .returning({ id: t.agentRuns.id });
-  return rows.length > 0;
+  // One transaction: never leave a run without its review rows (or the reverse).
+  return db.transaction(async (tx) => {
+    await tx
+      .delete(t.reviews)
+      .where(and(eq(t.reviews.runId, runId), eq(t.reviews.workspaceId, workspaceId)));
+    const rows = await tx
+      .delete(t.agentRuns)
+      .where(and(eq(t.agentRuns.id, runId), eq(t.agentRuns.workspaceId, workspaceId)))
+      .returning({ id: t.agentRuns.id });
+    return rows.length > 0;
+  });
 }
 
 /** Mark a still-running run as cancelled (no-op if it already finished). */
@@ -174,6 +177,35 @@ export async function completeAgentRun(
       error: values.error ?? null,
     })
     .where(eq(t.agentRuns.id, runId));
+}
+
+/** One linked skill as it stood when a run started (→ `agent_run_skills`). */
+export interface RunSkillRecord {
+  skillId: string;
+  /** `skills.version` at run time — pins the exact body via `skill_versions`. */
+  skillVersion: number;
+  /** 0-based position in the agent's link order. */
+  position: number;
+  /** false = linked but globally disabled, so not in the prompt. */
+  injected: boolean;
+}
+
+/**
+ * Record which skills a run had (one row per LINKED skill, injected or not).
+ * Written before the model call so the run is reproducible and Stats can
+ * count it. No-op for an agent without skills.
+ */
+export async function recordRunSkills(db: Db, runId: string, rows: RunSkillRecord[]): Promise<void> {
+  if (rows.length === 0) return;
+  await db.insert(t.agentRunSkills).values(
+    rows.map((r) => ({
+      runId,
+      skillId: r.skillId,
+      skillVersion: r.skillVersion,
+      position: r.position,
+      injected: r.injected,
+    })),
+  );
 }
 
 /** Persist the WHOLE run log as ONE document. PK = runId → agent_runs. */

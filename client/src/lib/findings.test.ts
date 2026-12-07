@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { FindingRecord } from "@devdigest/shared";
-import { countBySeverity, visibleFindings } from "./helpers";
+import { countBySeverity, visibleFindings } from "./findings";
 
 function finding(id: string, severity: string, confidence = 0.9): FindingRecord {
   return {

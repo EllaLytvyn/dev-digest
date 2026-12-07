@@ -92,6 +92,11 @@ export class ReviewRepository {
     return runRepo.cancelRunIfRunning(this.db, runId);
   }
 
+  /** Record which skills a run had (one `agent_run_skills` row per linked skill). */
+  recordRunSkills(runId: string, rows: runRepo.RunSkillRecord[]): Promise<void> {
+    return runRepo.recordRunSkills(this.db, runId, rows);
+  }
+
   /** On boot: any run still 'running' is orphaned (its process died / restarted),
    *  so mark it failed. Prevents permanently stuck "running" runs in the UI. */
   reapStaleRunningRuns(): Promise<number> {

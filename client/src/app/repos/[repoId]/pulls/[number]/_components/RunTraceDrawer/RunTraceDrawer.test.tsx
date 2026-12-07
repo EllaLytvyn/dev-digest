@@ -66,6 +66,21 @@ describe("A5 Run Trace drawer (smoke)", () => {
     expect(screen.queryByText("$0.00")).not.toBeInTheDocument();
   });
 
+  it("M2: the Skills prompt block shows its token count; a trace without it shows none", () => {
+    currentTrace = { ...TRACE, prompt_assembly: { ...TRACE.prompt_assembly, skills_tokens: 420 } };
+    renderWithIntl(<RunTraceDrawer runId="r1" agentName="Security" prNumber={482} onClose={() => {}} />);
+    fireEvent.click(screen.getByText("Prompt assembly"));
+    expect(screen.getByText("Skills (dynamic)")).toBeInTheDocument();
+    expect(screen.getByText("~420 tokens")).toBeInTheDocument();
+
+    cleanup();
+    currentTrace = TRACE; // pre-M2 trace: skills_tokens absent
+    renderWithIntl(<RunTraceDrawer runId="r1" agentName="Security" prNumber={482} onClose={() => {}} />);
+    fireEvent.click(screen.getByText("Prompt assembly"));
+    expect(screen.getByText("Skills (dynamic)")).toBeInTheDocument();
+    expect(screen.queryByText(/tokens$/)).not.toBeInTheDocument();
+  });
+
   it("switches to the live log tab", () => {
     renderWithIntl(<RunTraceDrawer runId="r1" agentName="Security" prNumber={482} onClose={() => {}} />);
     fireEvent.click(screen.getByText("log"));

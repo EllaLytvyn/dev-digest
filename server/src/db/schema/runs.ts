@@ -1,7 +1,8 @@
-import { pgTable, uuid, text, integer, jsonb, timestamp, numeric } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, text, integer, jsonb, timestamp, numeric, index, boolean, primaryKey } from 'drizzle-orm/pg-core';
 import { workspaces } from './core';
 import { agents } from './agents';
 import { pullRequests } from './pulls';
+import { skills } from './skills';
 
 // ============================================================ Observability
 
@@ -33,7 +34,12 @@ export const agentRuns = pgTable('agent_runs', {
   score: integer('score'),
   /** Findings that tripped the agent's gate (severity ≥ ciFailOn). */
   blockers: integer('blockers'),
-});
+}, (t) => ({
+  // FKs are not indexed by Postgres: runs are listed per PR, and deleting an
+  // agent sets agent_id null across its runs.
+  prIdx: index('agent_runs_pr_id_idx').on(t.prId),
+  agentIdx: index('agent_runs_agent_id_idx').on(t.agentId),
+}));
 
 /** Whole trace of one run as a SINGLE jsonb document. */
 export const runTraces = pgTable('run_traces', {
@@ -42,6 +48,32 @@ export const runTraces = pgTable('run_traces', {
     .references(() => agentRuns.id, { onDelete: 'cascade' }),
   trace: jsonb('trace').notNull(),
 });
+
+/**
+ * Which skills a run had (M2): one row per skill LINKED to the agent when the run
+ * started — its version, its position in the prompt and whether it was injected
+ * (false = linked but globally disabled). Source of the skill Stats tab and of
+ * reproducibility (the exact skill text = skill_versions at skill_version).
+ */
+export const agentRunSkills = pgTable(
+  'agent_run_skills',
+  {
+    runId: uuid('run_id')
+      .notNull()
+      .references(() => agentRuns.id, { onDelete: 'cascade' }),
+    skillId: uuid('skill_id')
+      .notNull()
+      .references(() => skills.id, { onDelete: 'cascade' }),
+    skillVersion: integer('skill_version').notNull(),
+    position: integer('position').notNull(),
+    injected: boolean('injected').notNull(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.runId, t.skillId] }),
+    // The PK covers run_id lookups; stats query by skill_id (and the cascade).
+    skillIdx: index('agent_run_skills_skill_id_idx').on(t.skillId),
+  }),
+);
 
 export const multiAgentRuns = pgTable('multi_agent_runs', {
   id: uuid('id').primaryKey().defaultRandom(),

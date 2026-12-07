@@ -8,8 +8,11 @@ import type { AgentRow, AgentVersionRow } from './repository.js';
  * implementations.
  */
 
-/** Map a persisted agent row to the public `Agent` DTO. */
-export function toAgentDto(row: AgentRow): Agent {
+/**
+ * Map a persisted agent row to the public `Agent` DTO. `skillCount` (linked
+ * skills, computed on read) is included only when the caller supplies it.
+ */
+export function toAgentDto(row: AgentRow, skillCount?: number): Agent {
   return {
     id: row.id,
     name: row.name,
@@ -23,7 +26,26 @@ export function toAgentDto(row: AgentRow): Agent {
     strategy: row.strategy as ReviewStrategy,
     ci_fail_on: row.ciFailOn as CiFailOn,
     repo_intel: row.repoIntel,
+    ...(skillCount !== undefined ? { skill_count: skillCount } : {}),
   };
+}
+
+/**
+ * Problems with a requested set of skill ids: duplicates, and ids that are not
+ * skills of the agent's workspace (`known` = the ids that are). Empty = valid.
+ */
+export function skillIdProblems(requested: string[], known: ReadonlySet<string>): string[] {
+  const problems: string[] = [];
+  const seen = new Set<string>();
+  const dupes = new Set<string>();
+  for (const id of requested) {
+    if (seen.has(id)) dupes.add(id);
+    seen.add(id);
+  }
+  if (dupes.size > 0) problems.push(`Duplicate skill id(s): ${[...dupes].join(', ')}`);
+  const unknown = [...seen].filter((id) => !known.has(id));
+  if (unknown.length > 0) problems.push(`Unknown skill id(s) for this workspace: ${unknown.join(', ')}`);
+  return problems;
 }
 
 /**

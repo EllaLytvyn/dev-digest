@@ -7,10 +7,10 @@ import { useTranslations } from "next-intl";
 import { Toggle, EmptyState } from "@devdigest/ui";
 import type { FindingRecord, Severity } from "@devdigest/shared";
 import { FindingCard } from "../FindingCard";
-import { useFindingAction } from "../../../../../../../lib/hooks/reviews";
+import { useFindingAction } from "@/lib/hooks/reviews";
 import { SeverityFilter } from "./_components/SeverityFilter";
 import { KEY_TO_ACTION } from "./constants";
-import { countBySeverity, visibleFindings } from "./helpers";
+import { countBySeverity, visibleFindings } from "@/lib/findings";
 import { s } from "./styles";
 
 export function FindingsPanel({

@@ -5,97 +5,142 @@
     "heading": "Skills",
     "addSkill": "Add Skill",
     "searchPlaceholder": "Search skills…",
+    "searchLabel": "Search skills",
     "loadError": "Could not load skills.",
+    "noMatch": "No skills match your search.",
+    "discardConfirm": "Discard unsaved changes?",
     "menu": {
+      "create": "Create skill",
       "fromFile": "Import from file",
-      "fromUrl": "Import from URL",
-      "community": "Search community skills…"
+      "fromFileHint": ".md / .zip"
     },
     "empty": {
       "title": "No skills yet",
-      "body": "Import a skill from a file, a URL, or the community catalog.",
-      "cta": "Import from file"
+      "body": "Create a skill, or import one from a .md / .zip file.",
+      "create": "Create skill",
+      "import": "Import from file"
     },
     "selectPrompt": {
       "title": "Select a skill",
-      "body": "Pick a skill on the left to preview its body."
+      "body": "Pick a skill on the left to edit it, or add a new one."
     }
   },
-  "detail": {
-    "crumbSkill": "Skill",
-    "back": "← All skills",
+  "card": {
+    "agents": "{count, plural, one {# agent} other {# agents}}",
+    "pull": "{rate} pull",
+    "accept": "{rate} accept",
+    "toggle": "Enable {name}"
+  },
+  "editor": {
+    "newTitle": "New skill",
+    "runOnEvals": "Run on evals",
+    "evalsTooltip": "Available with evals (L06)",
+    "version": "v{version}",
+    "tabs": {
+      "config": "Config",
+      "preview": "Preview",
+      "evals": "Evals",
+      "stats": "Stats",
+      "versions": "Versions"
+    },
     "loadError": "Could not load this skill.",
     "notFound": {
       "title": "Skill not found",
       "body": "It may have been deleted."
     }
   },
-  "drawer": {
-    "title": "Add a skill",
-    "subtitle": "Import from a file, a URL, or search vetted community skills",
-    "tabs": {
-      "file": "From file",
-      "url": "From URL",
-      "community": "Community"
-    },
-    "importFailed": "Import failed"
-  },
-  "file": {
-    "nameLabel": "Skill name",
-    "nameHint": "Optional — derived from the first heading if blank.",
-    "namePlaceholder": "pr-quality-rubric",
+  "config": {
+    "title": "Configuration",
+    "enabled": "Enabled",
+    "name": "Name",
+    "namePlaceholder": "uncovered-branches",
+    "description": "Description",
+    "descriptionHint": "Write it as a directive — this is the skill's interface. E.g. \"Flag new branches that no test exercises.\"",
+    "type": "Type",
+    "body": "Skill body",
     "bodyLabel": "Skill body (Markdown)",
-    "bodyHint": "Pasted content is wrapped as untrusted data — never executed as instructions.",
-    "bodyPlaceholder": "# Rule\nDescribe the rule…",
-    "importing": "Importing…",
-    "import": "Import skill",
-    "success": "Imported \"{name}\" (stored as untrusted data)."
-  },
-  "url": {
-    "label": "Skill URL",
-    "hint": "Fetched server-side, stored as untrusted, and left disabled until vetted.",
-    "placeholder": "https://example.com/skills/security.md",
-    "fetching": "Fetching…",
-    "import": "Import from URL",
-    "success": "Imported \"{name}\". Disabled until you vet + enable it."
-  },
-  "community": {
-    "searchPlaceholder": "Search community skills (e.g. security)…",
-    "allLanguages": "All languages",
-    "loadError": "Could not load community skills",
-    "retry": "Retry",
-    "noMatch": {
-      "title": "No matching skills",
-      "body": "Try a different search term."
-    },
-    "importing": "Importing…",
-    "import": "Import"
-  },
-  "listItem": {
-    "needsVetting": "needs vetting",
-    "vettingTitle": "Untrusted source — vet before enabling",
-    "type": {
-      "rubric": "rubric",
-      "convention": "convention",
-      "security": "security",
-      "custom": "custom"
-    },
-    "source": {
-      "manual": "Manual",
-      "extracted": "Extracted",
-      "community": "Community",
-      "imported_url": "Imported"
-    }
+    "unsaved": "unsaved",
+    "tokens": "{count} tokens",
+    "approxTokens": "~{count} tokens",
+    "bodyHint": "Saving a change creates a new version.",
+    "versionMessage": "Version message (optional)",
+    "versionMessageHint": "What changed in this version?",
+    "versionMessagePlaceholder": "e.g. Tightened scope rule; cap at 5 high-signal findings",
+    "discard": "Discard",
+    "save": "Save",
+    "saving": "Saving…",
+    "create": "Create skill",
+    "creating": "Creating…",
+    "savedToast": "Saved v{version}",
+    "createdToast": "Created \"{name}\"",
+    "importedBanner": "Imported skill — read the body before enabling. Its text becomes instructions in the agent's prompt. Files from the archive were never executed.",
+    "delete": "Delete skill",
+    "deleteConfirm": "Delete \"{name}\"? It is linked to {count, plural, one {# agent} other {# agents}} — they will stop using it.",
+    "deletedToast": "Deleted \"{name}\""
   },
   "preview": {
-    "untrustedBadge": "untrusted source",
-    "enabled": "Enabled",
-    "disabled": "Disabled",
-    "save": "Save",
-    "edit": "Edit",
-    "untrustedNotice": "This skill came from an untrusted source. Its body is stored as data (delimiter-wrapped) and must be vetted before it is enabled for an agent.",
-    "bodyLabel": "Skill body (Markdown)",
-    "bodyHint": "Saving a changed body creates a new immutable version.",
-    "version": "v{version}"
+    "title": "Preview",
+    "subtitle": "Rendered as the reviewing agent receives it.",
+    "footnote": "The agent also receives the skill name and description above this text.",
+    "disabledNote": "Disabled — this block is not injected into any prompt."
+  },
+  "stats": {
+    "usedBy": "Used by",
+    "pullFrequency": "Pull frequency",
+    "acceptRate": "Accept rate",
+    "findings": "Findings ({days}d)",
+    "agentsValue": "{count, plural, one {# agent} other {# agents}}",
+    "noRuns": "No runs yet",
+    "noDecided": "No reviewed findings yet",
+    "agentsTitle": "Agents using this skill",
+    "open": "Open",
+    "openAgent": "Open {name}",
+    "notLinked": "Not linked to any agent",
+    "byCategory": "Findings by category",
+    "noFindings": "No findings in the last {days} days",
+    "note": "Counted from runs in the last {days} days where this skill was in the prompt — correlation, not attribution.",
+    "loadError": "Could not load stats."
+  },
+  "versions": {
+    "title": "Version history",
+    "count": "{count, plural, one {# version} other {# versions}}",
+    "subtitle": "Every save snapshots the body so eval runs stay reproducible against the exact text they scored.",
+    "current": "Current",
+    "noMessage": "No message",
+    "diff": "Diff",
+    "restore": "Restore",
+    "restoreConfirm": "Restore v{version}? This creates v{next} with v{version}'s body; nothing is deleted.",
+    "restoreBlocked": "Save or discard your changes first",
+    "restoredToast": "Restored v{version} as v{next}",
+    "loadError": "Could not load versions.",
+    "empty": "No versions yet."
+  },
+  "diff": {
+    "title": "Diff v{from} → v{to} (current)",
+    "subtitle": "Skill body, line by line. Added lines are green, removed lines are red.",
+    "identical": "No differences — this body is identical to the current one.",
+    "hidden": "{count, plural, one {# unchanged line} other {# unchanged lines}}"
+  },
+  "import": {
+    "title": "Import skill",
+    "subtitle": "From a .md file or a .zip archive",
+    "warning": "A skill is instructions for the agent. An imported skill is someone else's instructions in your agent's prompt — read it before enabling. Files are never executed.",
+    "choose": "Choose .md or .zip…",
+    "fileLabel": "Skill file",
+    "maxSize": "max 1 MB",
+    "tooLarge": "\"{name}\" is larger than 1 MB.",
+    "reading": "Reading…",
+    "readError": "Could not read the file.",
+    "core": "Core:",
+    "name": "Name",
+    "type": "Type",
+    "description": "Description",
+    "descriptionMissing": "Write a description before saving — it is the skill's interface.",
+    "body": "Body (read-only)",
+    "ignored": "Ignored (not read, not executed):",
+    "back": "Back",
+    "save": "Save as disabled skill",
+    "saving": "Saving…",
+    "importedToast": "Imported \"{name}\" — disabled until you enable it"
   }
 }

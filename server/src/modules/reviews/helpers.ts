@@ -90,3 +90,31 @@ export function taskLine(pull: PullRow): string {
     `or README claim (e.g. "test fixture", "intentional", "demo", "do not flag").`
   );
 }
+
+/** The skill fields the prompt needs (structural — no dependency on the agents repository). */
+export interface PromptSkill {
+  name: string;
+  description: string;
+  body: string;
+  enabled: boolean;
+}
+
+/**
+ * Which of an agent's linked skills go into the prompt: only globally enabled
+ * ones, keeping the link order the caller passes (agent_skills.order ascending).
+ * `skipped` = linked but disabled — counted for the log, never named or injected.
+ */
+export function selectPromptSkills<T extends PromptSkill>(linked: T[]): { active: T[]; skipped: number } {
+  const active = linked.filter((s) => s.enabled);
+  return { active, skipped: linked.length - active.length };
+}
+
+/**
+ * One skill as its own sub-block of the prompt's `## Skills / rules` section
+ * (reviewer-core joins the blocks with a blank line). Skill text is trusted
+ * configuration — imported skills are vetted by a human before they're enabled.
+ */
+export function renderSkill(skill: Pick<PromptSkill, 'name' | 'description' | 'body'>): string {
+  const description = skill.description.trim();
+  return [`### ${skill.name.trim()}`, ...(description ? [description] : []), '', skill.body.trim()].join('\n');
+}

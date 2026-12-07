@@ -39,4 +39,5 @@ async function main() {
   }
 }
 
-main();
+// main() handles its own startup errors; nothing awaits the top-level call.
+void main();

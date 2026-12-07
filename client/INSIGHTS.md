@@ -23,8 +23,23 @@ Edit `client/src/vendor/shared` AND `server/src/vendor/shared` identically when 
 ### 2026-11-24 · Popovers over the PR list go through a portal, and clicks still bubble
 Render hover popovers in the PR list via `createPortal` to `document.body` with `position: fixed` — the table card clips with `overflow: hidden`. React events from portal content still bubble to the row's `onClick` (navigate to PR), so stop propagation in the cell. Evidence: `src/components/findings-summary/FindingsSummary.tsx:93` (`createPortal`), `src/app/repos/[repoId]/pulls/_components/PrFindingsCell/PrFindingsCell.tsx:25`, `src/app/repos/[repoId]/pulls/styles.ts:90` (`tableCard`).
 
+### 2026-12-02 · Finding rules live in lib/findings.ts; components/ never imports app/
+Import severity order, `FILTER_SEVERITIES`, `visibleFindings`, `countBySeverity` and `lineLabel` from `@/lib/findings` — a shared component importing a route's `_components/*/helpers` breaks the shared → app direction (skill `frontend-ui-architecture`). This also moves the `FILTER_SEVERITIES` evidence of "Runtime imports from @devdigest/shared break the Next build". Evidence: `src/lib/findings.ts` (`FILTER_SEVERITIES`), `src/components/findings-summary/FindingsSummary.tsx`.
+
+### 2026-12-02 · React Query keys only through queryKeys; no hooks barrel
+Build every `queryKey` (queries and `invalidateQueries`/`removeQueries`) with the `queryKeys` factory, and import hooks from their domain file (`@/lib/hooks/core`, `…/reviews`) — `lib/hooks/index.ts` was removed. A `vi.mock` must target the same module path the component imports. Evidence: `src/lib/hooks/keys.ts` (`queryKeys`), `SettingsApiKeys.test.tsx` (`vi.mock("@/lib/hooks/core")`).
+
+### 2026-12-02 · showcase/ and mermaid-diagram/ are not dead code
+Keep `components/showcase` and `components/mermaid-diagram` even though no page imports them — the smoke test renders the showcase as the UI-kit gate, and M5 onboarding renders the mermaid `diagram` field. Evidence: `src/test/smoke.test.tsx` (`Gallery`), `src/vendor/ui/README.md` (Showcase), shared `contracts/knowledge.ts` (`diagram`).
+
+### 2026-12-03 · Mutation errors are already toasted globally
+Roll back optimistic state on error but don't toast it yourself — the `MutationCache.onError` in the app providers shows the error, so a second toast would duplicate it; a test that asserts the toast needs a QueryClient with the same `MutationCache`. Evidence: `src/lib/providers.tsx` (`MutationCache`), `SkillsTab.test.tsx`.
+
 ## Tool & Library Notes
 <!-- dependency quirks -->
+
+### 2026-12-02 · next build: "The Next.js plugin was not detected in your ESLint configuration"
+Register `@next/next` in a config object without `files`, and don't list `*.config.*` in `ignores` — Next checks detection by computing the config for `eslint.config.mjs` itself, so an ignored config file always looks plugin-less. Evidence: `client/eslint.config.mjs` (first plugins block), `pnpm build` output.
 
 ## Recurring Errors & Fixes
 <!-- error → cause → fix -->
@@ -40,6 +55,15 @@ Added run cost to the PR list (COST column between Status and Updated), the run 
 
 ### 2026-11-24 — M1 Severity filter
 Added per-severity counters + click filter to each run's findings list (counts follow "Hide low confidence"; AND with it), then — beyond the acceptance criteria, as shown in the assignment video — icon counts with a findings popover in the run timeline and a Findings column in the PR list. Client-only: the list reuses `GET /pulls/:id/reviews` per reviewed PR instead of changing `PrMeta`; the browser check caught a build break and a style warning that green tests missed.
+
+### 2026-12-02 — improvement plan, frontend part
+Fixed the components → app import, keyed diff files by path, added `app/error.tsx` / `not-found.tsx` / `global-error.tsx`, replaced 34 deep relative imports with `@/`, introduced the query-key factory and dropped the hooks barrel. Verified with vitest, `next build`, hermetic e2e (7/7) and a live check of the 404 page.
+
+### 2026-12-02 — linter and deferred plan items
+Added ESLint (Next rules, react-hooks, the components/lib → app import ban as an error) and `pnpm lint` in CI; fixed an `<a>`+`router.push` link (now `Link`) and a `useMemo` with a stale dependency. Showcase/mermaid were kept after the audit claim of "unused" turned out wrong.
+
+### 2026-12-03 — M2 Skills
+Added the /skills master-detail page (Config, Preview, Stats, Versions with diff and restore; Evals disabled), file import, the agent's Skills tab and skill tokens in the trace. Checked in a real browser by e2e flow `08-skills`.
 
 ## Open Questions
 <!-- unresolved items, conflicting entries to review -->

@@ -26,10 +26,20 @@ export function safeUrlTransform(url: string): string {
  * whatever context the model was tricked into writing into it. Images are
  * therefore rendered as inert text with their URL visible, never loaded.
  */
-export function Markdown({ children }: { children?: string | null }) {
+export function Markdown({
+  children,
+  variant = "inline",
+}: {
+  children?: string | null;
+  /** "document": a whole page of text — sized headings, bullets, code blocks (styles.css `.dd-md-doc`). */
+  variant?: "inline" | "document";
+}) {
   if (!children) return null;
   return (
-    <div className="dd-md" style={{ fontSize: "inherit", lineHeight: 1.55 }}>
+    <div
+      className={variant === "document" ? "dd-md dd-md-doc" : "dd-md"}
+      style={{ fontSize: "inherit", lineHeight: variant === "document" ? 1.7 : 1.55 }}
+    >
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         urlTransform={safeUrlTransform}

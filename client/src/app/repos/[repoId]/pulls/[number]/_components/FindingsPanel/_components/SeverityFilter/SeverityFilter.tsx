@@ -6,7 +6,7 @@
 import React from "react";
 import { useTranslations } from "next-intl";
 import type { Severity } from "@devdigest/shared";
-import { FILTER_SEVERITIES } from "../../constants";
+import { FILTER_SEVERITIES } from "@/lib/findings";
 import { counterStyle, s, type CounterState } from "./styles";
 
 function counterState(sev: Severity, count: number, active: Severity | null): CounterState {

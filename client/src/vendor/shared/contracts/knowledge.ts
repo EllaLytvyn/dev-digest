@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { FindingCategory } from './findings.js';
 
 /**
  * Conformance, Onboarding, Eval, Memory, Conventions, Skills,
@@ -115,7 +116,9 @@ export type MemoryItem = z.infer<typeof MemoryItem>;
 export const SkillType = z.enum(['rubric', 'convention', 'security', 'custom']);
 export type SkillType = z.infer<typeof SkillType>;
 
-export const SkillSource = z.enum(['manual', 'imported_url', 'extracted', 'community']);
+// 'imported_file' = uploaded .md / .zip via the import preview (M2). Imported
+// skills are stored DISABLED until a human vets and enables them.
+export const SkillSource = z.enum(['manual', 'imported_url', 'imported_file', 'extracted', 'community']);
 export type SkillSource = z.infer<typeof SkillSource>;
 
 export const Skill = z.object({
@@ -128,8 +131,96 @@ export const Skill = z.object({
   enabled: z.boolean(),
   version: z.number().int(),
   evidence_files: z.array(z.string()).nullish(),
+  // ---- computed on read, never stored (M2) ----
+  /** Agents linking this skill now (agent_skills). */
+  agent_count: z.number().int().optional(),
+  /** Share of the last 30 days' runs that had the skill linked AND injected; null = no runs. */
+  pull_rate: z.number().min(0).max(1).nullish(),
+  /** accepted / (accepted + dismissed) findings of runs that injected the skill; null = none decided. */
+  accept_rate: z.number().min(0).max(1).nullish(),
+  /** Tokens of the saved body (server tokenizer, cl100k_base). */
+  body_tokens: z.number().int().optional(),
 });
 export type Skill = z.infer<typeof Skill>;
+
+/** Create form / confirmed import — the editable skill fields. */
+export const SkillInput = z.object({
+  name: z.string().trim().min(1).max(100),
+  /** Directive, required: it is the skill's interface. */
+  description: z.string().trim().min(1).max(1000),
+  type: SkillType,
+  body: z.string().trim().min(1).max(50_000),
+});
+export type SkillInput = z.infer<typeof SkillInput>;
+
+/** POST /skills body. Imported skills are forced to enabled=false server-side. */
+export const SkillCreate = SkillInput.extend({
+  source: z.enum(['manual', 'imported_file']).optional(),
+  /** Message of the v1 snapshot; server defaults it when absent. */
+  version_message: z.string().trim().max(200).optional(),
+});
+export type SkillCreate = z.infer<typeof SkillCreate>;
+
+/** PUT /skills/:id body. A content change bumps the version; `enabled` alone does not. */
+export const SkillUpdate = SkillInput.partial().extend({
+  enabled: z.boolean().optional(),
+  /** "What changed?" — stored on the new version's snapshot. */
+  version_message: z.string().trim().max(200).optional(),
+});
+export type SkillUpdate = z.infer<typeof SkillUpdate>;
+
+/** One body snapshot from skill_versions (GET /skills/:id/versions, newest first). */
+export const SkillVersion = z.object({
+  version: z.number().int(),
+  body: z.string(),
+  message: z.string().nullable(),
+  created_at: z.string(),
+});
+export type SkillVersion = z.infer<typeof SkillVersion>;
+
+/** POST /skills/:id/restore body — creates a NEW version with that version's body. */
+export const SkillRestore = z.object({ version: z.number().int().positive() });
+export type SkillRestore = z.infer<typeof SkillRestore>;
+
+/**
+ * GET /skills/:id/stats. Window = last `window_days` days of DONE runs.
+ * Correlation, not attribution: "findings" are findings of runs whose prompt
+ * contained the skill (agent_run_skills.injected).
+ */
+export const SkillStats = z.object({
+  window_days: z.number().int(),
+  agents: z.array(z.object({ id: z.string(), name: z.string() })),
+  pull_rate: z.number().min(0).max(1).nullable(),
+  accept_rate: z.number().min(0).max(1).nullable(),
+  findings: z.number().int(),
+  /** Finding COUNTS per category (not money). */
+  findings_by_category: z.record(FindingCategory, z.number().int()),
+});
+export type SkillStats = z.infer<typeof SkillStats>;
+
+/** POST /skills/import/preview — an uploaded .md or .zip, base64-encoded. */
+export const SkillImportRequest = z.object({
+  filename: z.string().min(1).max(255),
+  content_base64: z.string().min(1),
+});
+export type SkillImportRequest = z.infer<typeof SkillImportRequest>;
+
+/**
+ * What the import extracted — NOT saved. The user confirms (optionally editing
+ * name/description/type) and the client POSTs /skills with source 'imported_file'.
+ * Other archive entries are only listed, never read or executed.
+ */
+export const SkillImportPreview = z.object({
+  name: z.string(),
+  description: z.string(),
+  type: SkillType,
+  body: z.string(),
+  /** Path the core came from: 'SKILL.md', 'my-skill/SKILL.md', or the .md itself. */
+  core_file: z.string(),
+  ignored_files: z.array(z.string()),
+  warnings: z.array(z.string()),
+});
+export type SkillImportPreview = z.infer<typeof SkillImportPreview>;
 
 export const CommunitySkill = z.object({
   name: z.string(),
@@ -182,6 +273,8 @@ export const Agent = z.object({
   // Inject repo-intel context (repo skeleton + callers + rank note) into this
   // agent's review prompt. Default on; gated again by the global flag.
   repo_intel: z.boolean().default(true),
+  /** Skills linked to the agent — counted from agent_skills, never stored (M2). */
+  skill_count: z.number().int().optional(),
 });
 export type Agent = z.infer<typeof Agent>;
 

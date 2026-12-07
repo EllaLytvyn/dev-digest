@@ -46,4 +46,7 @@ jobs:
 
       - run: pnpm typecheck
 
+      # React hooks, Next.js rules and the shared → app import ban (eslint.config.mjs).
+      - run: pnpm lint
+
       - run: pnpm test
