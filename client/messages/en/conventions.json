@@ -15,12 +15,70 @@
       "body": "Scan the repo to surface house-rules — naming, error handling, structure — each backed by evidence you can turn into a Skill.",
       "cta": "Run extraction"
     },
-    "candidateCount": "{count, plural, one {# candidate} other {# candidates}} · grounded against sampled files"
+    "candidateCount": "{count, plural, one {# candidate} other {# candidates}} · grounded against sampled files",
+    "detected": "Detected from {count, plural, one {# sample file} other {# sample files}} · last scan {ago}",
+    "ago": {
+      "now": "just now",
+      "minutes": "{count}m ago",
+      "hours": "{count}h ago",
+      "days": "{count}d ago"
+    },
+    "acceptedCount": "{accepted} of {total} accepted",
+    "deselectAll": "Deselect all",
+    "createSkill": "Create skill",
+    "createSkillHint": "Accept at least one convention first",
+    "dropped": "{count, plural, one {# suggestion was} other {# suggestions were}} dropped: the quoted code is not in the repo.",
+    "retry": "Retry",
+    "nothingFound": {
+      "title": "The scan found no conventions",
+      "body": "No rule had evidence in the sampled files. Try again, or pick another model in Settings → Feature Models."
+    }
   },
   "card": {
     "confidence": "Confidence",
     "accepted": "Accepted",
     "accepting": "Accepting…",
-    "acceptAsSkill": "Accept as Skill"
+    "acceptAsSkill": "Accept as Skill",
+    "accept": "Accept",
+    "reject": "Reject",
+    "rejected": "Rejected",
+    "edit": "Edit rule",
+    "ruleLabel": "Rule text",
+    "save": "Save",
+    "cancel": "Cancel",
+    "copy": "Copy code",
+    "copied": "Copied",
+    "openOnGitHub": "Open on GitHub",
+    "editCode": "Edit code",
+    "codeLabel": "Evidence code",
+    "codeHint": "Use code from this file: the server checks that it is really there.",
+    "saving": "Saving…"
+  },
+  "modal": {
+    "title": "Create skill from conventions",
+    "banner": "Merged from <b>{count, plural, one {# accepted convention} other {# accepted conventions}}</b> in <repo></repo>. Everything below is editable before you save.",
+    "include": "Conventions to include",
+    "includeHint": "Untick some to split the rules into several skills.",
+    "name": "Name",
+    "nameHint": "A slug — lowercase letters, digits and dashes.",
+    "nameInvalid": "Use only lowercase letters, digits and single dashes, e.g. repo-conventions.",
+    "nameTaken": "A skill with this name already exists. You can still save a second one.",
+    "description": "Description",
+    "type": "Type",
+    "enabled": "Enabled",
+    "enabledHint": "Off by default — review the merged body before it reaches an agent's prompt.",
+    "body": "Skill body",
+    "bodyLabel": "Skill body (Markdown)",
+    "unsaved": "unsaved",
+    "tokens": "~{count} tokens",
+    "savedAs": "Saved as v1 · added to Skills Lab",
+    "cancel": "Cancel",
+    "create": "Create skill",
+    "creating": "Creating…",
+    "loadError": "Could not build the skill.",
+    "discardConfirm": "Discard your changes to this skill?",
+    "rebuildConfirm": "Rebuild the text from the ticked conventions? Your edits to the body and description will be lost.",
+    "createdOn": "Created \"{name}\". Link it to an agent to use it.",
+    "createdOff": "Created \"{name}\". It is off: turn it on before a review can use it."
   }
 }

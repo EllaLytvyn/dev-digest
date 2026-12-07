@@ -4,10 +4,11 @@
 "use client";
 
 import React from "react";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button, Dropdown, EmptyState, ErrorState, Icon, Skeleton } from "@devdigest/ui";
 import type { Skill } from "@devdigest/shared";
-import { useSkills, useUpdateSkill } from "@/lib/hooks/skills";
+import { useDeleteSkill, useSkills, useUpdateSkill } from "@/lib/hooks/skills";
 import { useToast } from "@/lib/toast";
 import { SkillCard } from "../SkillCard";
 import { ImportSkillModal } from "../ImportSkillModal";
@@ -26,8 +27,10 @@ export function SkillsList({
 }) {
   const t = useTranslations("skills");
   const toast = useToast();
+  const router = useRouter();
   const { data: skills, isLoading, isError, refetch } = useSkills();
   const update = useUpdateSkill();
+  const del = useDeleteSkill();
   const [search, setSearch] = React.useState("");
   const [importing, setImporting] = React.useState(false);
 
@@ -38,6 +41,17 @@ export function SkillsList({
     setImporting(false);
     toast.success(t("import.importedToast", { name: skill.name }));
     navigate(`/skills/${skill.id}?tab=config`);
+  };
+
+  const remove = (skill: Skill) => {
+    if (!window.confirm(t("config.deleteConfirm", { name: skill.name, count: skill.agent_count ?? 0 }))) return;
+    del.mutate(skill.id, {
+      onSuccess: () => {
+        toast.success(t("config.deletedToast", { name: skill.name }));
+        // Not `navigate`: the open editor's unsaved edits went with the skill, so don't ask about them.
+        if (skill.id === activeId) router.push("/skills");
+      },
+    });
   };
 
   return (
@@ -104,6 +118,8 @@ export function SkillsList({
             active={sk.id === activeId}
             onOpen={() => sk.id !== activeId && navigate(`/skills/${sk.id}?tab=${tab}`)}
             onToggle={(enabled) => update.mutate({ id: sk.id, patch: { enabled } })}
+            deleting={del.isPending && del.variables === sk.id}
+            onDelete={() => remove(sk)}
           />
         ))}
       </div>

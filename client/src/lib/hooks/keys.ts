@@ -27,6 +27,12 @@ export const queryKeys = {
   /** Prefix for every agent's linked-skills list. */
   agentSkillsAll: () => ["agent-skills"] as const,
   agentSkills: (agentId: Id) => ["agent-skills", agentId] as const,
+  conventions: (repoId: Id) => ["conventions", repoId] as const,
+  /** Ids = the accepted candidates the draft is built from. */
+  conventionsDraft: (repoId: Id, ids: readonly string[]) => ["conventions-draft", repoId, ids] as const,
+  /** Mutation keys, so a page that was left and reopened still sees a running scan. */
+  conventionsExtract: (repoId: Id) => ["conventions-extract", repoId] as const,
+  conventionsUpdate: (repoId: Id) => ["conventions-update", repoId] as const,
   prActiveRuns: (prId: Id) => ["pr-active-runs", prId] as const,
   prRuns: (prId: Id) => ["pr-runs", prId] as const,
   reviews: (prId: Id) => ["reviews", prId] as const,

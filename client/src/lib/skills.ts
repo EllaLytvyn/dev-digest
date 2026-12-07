@@ -41,7 +41,7 @@ export function previewDocument(skill: { name: string; body: string }): string {
 
 // ---- rates (pull frequency / accept rate) ------------------------------------
 
-/** Accept-rate colour thresholds, in whole percent (design: `78% accept` on cards). */
+/** Accept-rate colour thresholds, in whole percent (design: `50% accept` on the agent card). */
 export const ACCEPT_OK_PCT = 70;
 export const ACCEPT_WARN_PCT = 50;
 

@@ -5,8 +5,9 @@ import type * as t from './schema.js';
  *
  * The four Test Quality skills mirror `docs/labs/m2-skills/*.md` and
  * `test/seed-skills.test.ts` fails when a copy drifts. The other six are the course's reference skills
- * (upstream `lesson-2-lab/skills` and `lesson-3-lab/intent-layer-start`), kept verbatim and
- * linked to no agent.
+ * (upstream `lesson-2-lab/skills` and `lesson-3-lab/intent-layer-start`), kept verbatim
+ * (except the PEM header in secret-leakage-gate, which secret scanners take for a key) and linked
+ * to no agent.
  */
 export interface SeedSkill
   extends Pick<typeof t.skills.$inferInsert, 'name' | 'description' | 'body'> {
@@ -229,7 +230,7 @@ Scan every changed file for hardcoded credentials.
 - String literals matching: sk_live_, sk_test_, AKIA, ghp_, ghs_, xoxb-, xoxp-
 - Assignments like password = "...", secret = "...", api_key = "..."
 - Base64-encoded blobs of 20+ chars in string literals
-- PEM headers (-----BEGIN PRIVATE KEY-----)
+- PEM headers (a "BEGIN PRIVATE KEY" line)
 
 ## Patterns to flag as WARNING
 - Hard-coded localhost URLs with embedded credentials

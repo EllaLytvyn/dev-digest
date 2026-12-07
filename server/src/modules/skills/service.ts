@@ -75,8 +75,10 @@ export class SkillsService {
       type: input.type,
       source,
       body: input.body,
-      // D3: only a hand-written skill starts enabled; an import is vetted first.
-      enabled: source === 'manual',
+      // D3: a hand-written skill starts enabled, an import is vetted first, an
+      // extracted one is off unless the user switched it on in the create dialog.
+      enabled: source === 'extracted' ? (input.enabled ?? false) : source === 'manual',
+      evidenceFiles: source === 'extracted' ? (input.evidence_files ?? null) : null,
       versionMessage: input.version_message || INITIAL_VERSION_MESSAGE[source],
     });
     return this.detail(row);

@@ -1,0 +1,15 @@
+{
+  "name": "Conventions: empty state and a clear error when the repo has no clone",
+  "description": "Opens Conventions from the sidebar, checks the never-scanned state, runs the extraction on the seeded repo (it has no clone) and checks the reason is shown. No model call: the server stops before it.",
+  "steps": [
+    { "cmd": ["open", "{BASE}/"], "label": "open the app" },
+    { "cmd": ["wait", "--text", "Conventions"], "label": "the sidebar item is there" },
+    { "cmd": ["wait", "--text", "payments-api"], "label": "the repo is loaded" },
+    { "cmd": ["find", "role", "link", "click", "--name", "Conventions"], "label": "open Conventions" },
+    { "cmd": ["wait", "--url", "/conventions"], "label": "the route is reached" },
+    { "cmd": ["wait", "--text", "No conventions extracted yet"], "label": "the never-scanned state" },
+    { "cmd": ["find", "role", "button", "click", "--name", "Run extraction"], "label": "run the extraction" },
+    { "cmd": ["wait", "--text", "Extraction failed"], "label": "the failure is shown" },
+    { "cmd": ["wait", "--text", "is not cloned yet"], "label": "with its reason" }
+  ]
+}

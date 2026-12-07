@@ -1,11 +1,9 @@
-import type { IconName } from "@devdigest/ui";
-import type { SkillSource } from "@devdigest/shared";
+import type { SkillType } from "@devdigest/shared";
 
-/** Icon next to the source label (L3): ✎ Manual, 🌐 Community, ⇪ Imported. */
-export const SOURCE_ICON = {
-  manual: "Edit",
-  extracted: "Sparkles",
-  community: "Globe",
-  imported_url: "Upload",
-  imported_file: "Upload",
-} as const satisfies Record<SkillSource, IconName>;
+/** Tinted background of the type badge; its text colour is SKILL_TYPE_COLOR. */
+export const SKILL_TYPE_BG = {
+  rubric: "var(--accent-bg)",
+  convention: "var(--ok-bg)",
+  security: "var(--crit-bg)",
+  custom: "var(--bg-hover)",
+} as const satisfies Record<SkillType, string>;

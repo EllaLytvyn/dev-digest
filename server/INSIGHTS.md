@@ -77,6 +77,9 @@ Filter `agent_runs.status = 'done'` in every query over `agent_run_skills` — t
 ### 2026-12-03 · Delete-then-insert replace races on the primary key
 Lock the parent row (`.for('no key update')`) before a delete+insert replace of link rows — a transaction alone is not enough: two overlapping `setSkills` calls both insert the same rows and one fails. Evidence: `src/modules/agents/repository.ts` (`setSkills`) / `test/agents-skills.it.test.ts` ("parallel saves").
 
+### 2026-12-03 · Evidence lines need the commit on the row, not on the repo
+Store the scanned commit next to the line numbers it belongs to (`conventions.evidence_sha`), not one sha per repo — accepted and rejected rows outlive a re-scan, so a repo-level sha makes their GitHub links point at the wrong lines. Evidence: `src/modules/conventions/repository.ts` (`saveScan`), `src/db/schema/knowledge.ts` (`evidenceSha`).
+
 ## Tool & Library Notes
 <!-- dependency quirks -->
 
@@ -100,6 +103,9 @@ Check entry count and sizes inside the `filter` callback — it sees every centr
 
 ### 2026-12-03 · Drizzle throws "No values to set" on an empty update
 Return early when every optional field of a patch is absent — `.set({})` throws and the route answers 500. Evidence: `src/modules/skills/repository.ts` (`update`) / "No values to set".
+
+### 2026-12-03 · A decorated prompt label may come back inside the model's answer
+Label sampled files with the bare path, and clean paths before lookup (`cleanPath`) — with `source="file:<path>"` one scan had 7 candidates dropped for missing evidence and none kept; after removing `file:` three scans dropped 0 (the raw answer of the bad run was not saved, so the cause is inferred). Evidence: `src/modules/conventions/helpers.ts` (`cleanPath`), `service.ts` (`askModel`).
 
 ## Recurring Errors & Fixes
 <!-- error → cause → fix -->
@@ -130,6 +136,9 @@ Executed `docs/improvement-plan.md` items: transactions (agents, run delete, rep
 
 ### 2026-12-03 — M2 Skills
 Built the `skills` module (CRUD, body versions, 30-day stats, .md/.zip import saved disabled), skill counts and the workspace check on `/agents/:id/skills`, and `agent_run_skills` (migration `0013`). Spec: `server/specs/M2-skills.md`; Evals stay disabled until L06 and a skill change still does not bump the agent version.
+
+### 2026-12-03 — Conventions Extractor
+Built the `conventions` module (code picks files, one model call, code verifies evidence, accepted rules become a skill; migration `0014`) and tried it on `burnjohn/quick-blog`. Spec: `server/specs/M2-conventions.md`; experiment with API Contract Reviewer: `docs/labs/m2-conventions/PR.md`.
 
 ## Open Questions
 <!-- unresolved items, conflicting entries to review -->

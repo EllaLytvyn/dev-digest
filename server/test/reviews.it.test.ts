@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { startPg, dockerAvailable, type PgFixture } from './helpers/pg.js';
 import { waitForPrRuns } from './helpers/runs.js';
 import { buildApp } from '../src/app.js';
@@ -276,7 +276,15 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
     expect(res.statusCode).toBe(200);
     await waitForPrRuns(pg.handle.db, pr.id, { expected: 1 });
     const runId = res.json().runs[0].run_id;
-    const trace = (await app.inject({ method: 'GET', url: `/runs/${runId}/trace` })).json();
+    // The run is marked done a moment before its trace is stored.
+    const trace = await vi.waitFor(
+      async () => {
+        const traceRes = await app.inject({ method: 'GET', url: `/runs/${runId}/trace` });
+        expect(traceRes.statusCode).toBe(200);
+        return traceRes.json();
+      },
+      { timeout: 10_000, interval: 50 },
+    );
 
     const skills: string = trace.prompt_assembly.skills;
     expect(skills).toContain('### charlie-skill\nFlag what charlie-skill covers.\n\nRule body of charlie-skill.');

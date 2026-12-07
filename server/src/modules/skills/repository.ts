@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, gte, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
+import { FINDING_ACCEPTED, FINDING_DISMISSED, countIf } from '../../db/finding-decisions.js';
 import type { SkillRow, SkillVersionRow } from '../../db/rows.js';
 import type { SkillSource, SkillType } from '@devdigest/shared';
 import { DONE_RUN_STATUS, INITIAL_SKILL_VERSION, STATS_WINDOW_DAYS } from './constants.js';
@@ -22,6 +23,7 @@ export interface InsertSkill {
   source: SkillSource;
   body: string;
   enabled: boolean;
+  evidenceFiles?: string[] | null;
   versionMessage: string | null;
 }
 
@@ -58,10 +60,6 @@ export interface SkillStatsRaw extends PullCounts, DecisionCounts {
   byCategory: Map<string, number>;
 }
 
-// "The later decision wins" when a finding has both timestamps.
-const ACCEPTED = sql`${t.findings.acceptedAt} is not null and (${t.findings.dismissedAt} is null or ${t.findings.acceptedAt} >= ${t.findings.dismissedAt})`;
-const DISMISSED = sql`${t.findings.dismissedAt} is not null and (${t.findings.acceptedAt} is null or ${t.findings.dismissedAt} > ${t.findings.acceptedAt})`;
-
 /** Done runs of the workspace inside the stats window. */
 function inWindow(workspaceId: string): SQL {
   return and(
@@ -70,8 +68,6 @@ function inWindow(workspaceId: string): SQL {
     gte(t.agentRuns.ranAt, sql`now() - make_interval(days => ${STATS_WINDOW_DAYS})`),
   )!;
 }
-
-const countIf = (cond: SQL) => sql<number>`count(*) filter (where ${cond})`.mapWith(Number);
 
 export class SkillsRepository {
   constructor(private db: Db) {}
@@ -105,6 +101,7 @@ export class SkillsRepository {
           source: values.source,
           body: values.body,
           enabled: values.enabled,
+          evidenceFiles: values.evidenceFiles ?? null,
           version: INITIAL_SKILL_VERSION,
         })
         .returning();
@@ -257,8 +254,8 @@ export class SkillsRepository {
       .select({
         skillId: t.agentRunSkills.skillId,
         findings: count(),
-        accepted: countIf(ACCEPTED),
-        dismissed: countIf(DISMISSED),
+        accepted: countIf(FINDING_ACCEPTED),
+        dismissed: countIf(FINDING_DISMISSED),
       })
       .from(t.agentRunSkills)
       .innerJoin(t.agentRuns, eq(t.agentRunSkills.runId, t.agentRuns.id))

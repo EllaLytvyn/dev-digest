@@ -6,20 +6,23 @@ import { SkillCard } from "./SkillCard";
 afterEach(cleanup);
 
 describe("SkillCard", () => {
-  it("shows type, source and usage footer; the toggle flips enabled without opening the skill", () => {
+  it("shows type, source, version and usage; the toggle and delete don't open the skill", () => {
     const onOpen = vi.fn();
     const onToggle = vi.fn();
-    renderWithProviders(<SkillCard skill={makeSkill()} onOpen={onOpen} onToggle={onToggle} />);
+    const onDelete = vi.fn();
+    renderWithProviders(<SkillCard skill={makeSkill()} onOpen={onOpen} onToggle={onToggle} onDelete={onDelete} />);
 
     expect(screen.getByText("pr-quality-rubric")).toBeInTheDocument();
     expect(screen.getByText("rubric")).toBeInTheDocument();
-    expect(screen.getByText("Manual")).toBeInTheDocument();
+    expect(screen.getByText("Manual · v5")).toBeInTheDocument();
     expect(screen.getByText("3 agents")).toBeInTheDocument();
-    expect(screen.getByText("71% pull")).toBeInTheDocument();
+    expect(screen.getByText("71% pull freq")).toBeInTheDocument();
     expect(screen.getByText("74% accept")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("switch", { name: "Enable pr-quality-rubric" }));
     expect(onToggle).toHaveBeenCalledWith(false);
+    fireEvent.click(screen.getByRole("button", { name: "Delete pr-quality-rubric" }));
+    expect(onDelete).toHaveBeenCalledTimes(1);
     expect(onOpen).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByText("pr-quality-rubric"));
@@ -33,9 +36,9 @@ describe("SkillCard", () => {
       />,
     );
     expect(screen.getByText("1 agent")).toBeInTheDocument();
-    expect(screen.getByText("— pull")).toBeInTheDocument();
+    expect(screen.getByText("— pull freq")).toBeInTheDocument();
     expect(screen.getByText("— accept")).toBeInTheDocument();
-    expect(screen.getByText("Imported")).toBeInTheDocument();
+    expect(screen.getByText("Imported · v5")).toBeInTheDocument();
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
   });
 });
