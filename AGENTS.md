@@ -40,4 +40,8 @@ After a meaningful session, run `/engineering-insights` to update the module's I
 - Secrets, auth, input handling, untrusted PR content → invoke skill `security`
 - Writing a diagram in any docs/ → invoke skill `mermaid-diagram`
 - Discovered a gotcha / dead end / quirk → invoke skill `engineering-insights`
+- Feature or fix in `client/`, `server/`, `reviewer-core/` → agent `planner` (writes
+  `docs/plans/<slug>.md`) → user approves → one agent `implementer` per task (plan path + task ID;
+  tasks without a pending `Depends-on` run in parallel) → separate architecture / security
+  review → `/pr-self-review`
 - Before opening a PR → the user runs `/pr-self-review` (manual only; one critical = do not open/merge)
