@@ -42,6 +42,9 @@ After a meaningful session, run `/engineering-insights` to update the module's I
 - Discovered a gotcha / dead end / quirk → invoke skill `engineering-insights`
 - Feature or fix in `client/`, `server/`, `reviewer-core/` → agent `planner` (writes
   `docs/plans/<slug>.md`) → user approves → one agent `implementer` per task (plan path + task ID;
-  tasks without a pending `Depends-on` run in parallel) → separate architecture / security
-  review → `/pr-self-review`
+  tasks without a pending `Depends-on` run in parallel) → `test-writer` (on demand) →
+  `plan-verifier` ∥ `architecture-reviewer` (read-only; fixes go back to `implementer`) →
+  `doc-writer` → `/pr-self-review` (security is covered there: skill `security` on every bucket)
+- Tests for already implemented code → agent `test-writer`
+- Document an implemented feature or turn a plan into docs → agent `doc-writer`
 - Before opening a PR → the user runs `/pr-self-review` (manual only; one critical = do not open/merge)
