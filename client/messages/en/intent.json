@@ -1,0 +1,8 @@
+{
+  "title": "INTENT",
+  "inScope": "IN SCOPE",
+  "outOfScope": "OUT OF SCOPE",
+  "recompute": "Recompute",
+  "loading": "Loading intent…",
+  "errorTitle": "Couldn't load the intent"
+}

@@ -8,6 +8,7 @@ import type { ReviewRepository, FindingRow, PullRow, ReviewRow } from './reposit
 import { REVIEW_STRATEGY } from './constants.js';
 import { renderSkill, selectPromptSkills, taskLine } from './helpers.js';
 import { loadDiff } from './diff-loader.js';
+import { buildIntentService } from '../intent/factory.js';
 
 /** Thrown by a run when the user cancels it mid-flight (between map files). */
 export class RunCancelledError extends Error {
@@ -105,6 +106,10 @@ export class ReviewRunExecutor {
     }
     runLog.info(`Diff ready — ${diff.files.length} changed file(s); starting ${jobs.length} agent run(s)`);
 
+    // Intent is computed ONCE per executeRuns and shared by every agent.
+    // computeForRun never throws; a null result simply omits the section.
+    const intent = await buildIntentService(this.container).computeForRun(workspaceId, pull, repo, diff, runLog);
+
     for (const { agent, runId } of jobs) {
       // Cancelled while queued behind an earlier agent: cancelRun already marked the row
       // and completed the bus — don't start it (it would overwrite 'cancelled' with 'done').
@@ -118,7 +123,7 @@ export class ReviewRunExecutor {
         `review: agent "${agent.name}" started (${agent.provider}/${agent.model})`,
       );
       try {
-        const outcome = await this.runOneAgent(workspaceId, pull, repo, diff, agent, runId, runLog);
+        const outcome = await this.runOneAgent(workspaceId, pull, repo, diff, agent, runId, runLog, intent);
         logger?.info(
           {
             runId,
@@ -150,6 +155,7 @@ export class ReviewRunExecutor {
     agent: AgentRow,
     runId: string,
     parentLog: RunLogger,
+    intent: string | null,
   ): Promise<RunOutcome> {
     const start = Date.now();
     // Narrow the fanned-out pre-work logger to THIS run; the shared diff/intent
@@ -241,6 +247,7 @@ export class ReviewRunExecutor {
         // PR author's description/body — untrusted; assemblePrompt wraps +
         // truncates it. Omitted when the PR has no body.
         ...(pull.body ? { prDescription: pull.body } : {}),
+        ...(intent ? { intent } : {}),
         task,
         // Linked + enabled skill blocks; assemblePrompt omits the section when empty.
         ...(skills.length > 0 ? { skills } : {}),

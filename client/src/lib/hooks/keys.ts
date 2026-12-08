@@ -33,6 +33,7 @@ export const queryKeys = {
   /** Mutation keys, so a page that was left and reopened still sees a running scan. */
   conventionsExtract: (repoId: Id) => ["conventions-extract", repoId] as const,
   conventionsUpdate: (repoId: Id) => ["conventions-update", repoId] as const,
+  intent: (prId: Id) => ["intent", prId] as const,
   prActiveRuns: (prId: Id) => ["pr-active-runs", prId] as const,
   prRuns: (prId: Id) => ["pr-runs", prId] as const,
   reviews: (prId: Id) => ["reviews", prId] as const,

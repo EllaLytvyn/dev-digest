@@ -274,6 +274,33 @@ export class SimpleGitClient implements GitClient {
     }
     return readFile(target, 'utf8');
   }
+
+  async readFileAtRef(repo: RepoRef, ref: string, path: string): Promise<string> {
+    assertSafeRef(ref);
+    assertSafeRelativePath(path);
+    return this.git(repo).raw(['show', `${ref}:${path}`]);
+  }
+}
+
+const SAFE_REF = /^(?:pr-\d+|[0-9a-fA-F]{7,40})$/;
+
+/** Only `pr-<digits>` or a 7–40 hex SHA may reach `git show` (blocks option/refspec injection). */
+export function assertSafeRef(ref: string): void {
+  if (!SAFE_REF.test(ref)) throw new Error(`Invalid git ref: ${ref}`);
+}
+
+/** Repo-relative paths only: no NUL, no absolute paths, no `..` segments. */
+export function assertSafeRelativePath(path: string): void {
+  if (
+    path.length === 0 ||
+    path.includes('\0') ||
+    path.startsWith('/') ||
+    path.startsWith('\\') ||
+    /^[A-Za-z]:/.test(path) ||
+    path.split(/[\\/]/).includes('..')
+  ) {
+    throw new Error(`Invalid path: ${path}`);
+  }
 }
 
 function parseBlamePorcelain(raw: string): BlameLine[] {

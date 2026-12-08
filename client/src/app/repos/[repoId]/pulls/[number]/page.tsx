@@ -54,6 +54,10 @@ export default function PRDetailPage() {
   };
   // When a run settles (done OR failed) refresh the full run history too, so a
   // just-failed run shows up in "Run history" immediately — no page reload.
+  // A finished run can follow a recompute; keep the INTENT card in step.
+  const invalidateIntent = () => {
+    if (prId) qc.invalidateQueries({ queryKey: queryKeys.intent(prId) });
+  };
   const invalidateRunHistory = () => {
     if (prId) qc.invalidateQueries({ queryKey: queryKeys.prRuns(prId) });
   };
@@ -135,7 +139,7 @@ export default function PRDetailPage() {
       />
 
       <div style={{ padding: "24px 32px 44px", display: "flex", flexDirection: "column", gap: 24, maxWidth: 1080, margin: "0 auto" }}>
-        {tab === "overview" && <OverviewTab prBody={pr.body} />}
+        {tab === "overview" && <OverviewTab prId={prId} prBody={pr.body} />}
 
         {tab === "findings" && (
           <FindingsTab
@@ -157,6 +161,7 @@ export default function PRDetailPage() {
             onRunDone={() => {
               invalidateActiveRuns();
               invalidateRunHistory();
+              invalidateIntent();
               refetchReviews();
             }}
           />

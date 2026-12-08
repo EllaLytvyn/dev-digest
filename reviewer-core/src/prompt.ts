@@ -60,6 +60,12 @@ export interface PromptParts {
    */
   callers?: string;
   /**
+   * Derived PR intent (untrusted — LLM-derived from author-controlled text),
+   * delimiter-wrapped. Rendered after callers and before the diff. Empty /
+   * undefined → section omitted (prompt unchanged).
+   */
+  intent?: string;
+  /**
    * The PR author's description/body (untrusted — author-controlled, a prime
    * injection vector). Delimiter-wrapped + truncated. Rendered right after the
    * task line so the model knows what the PR claims to do and why. Empty /
@@ -116,6 +122,9 @@ export function assemblePrompt(parts: PromptParts): AssembledPrompt {
     userSections.push(
       `## Callers of changed symbols\n${wrapUntrusted('callers', parts.callers)}`,
     );
+  }
+  if (parts.intent && parts.intent.trim().length > 0) {
+    userSections.push(`## Intent\n${wrapUntrusted('intent', parts.intent)}`);
   }
   userSections.push(`## Diff to review\n${wrapUntrusted('diff', parts.diff)}`);
 

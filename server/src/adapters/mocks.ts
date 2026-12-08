@@ -33,6 +33,7 @@ import type {
   SecretKey,
 } from '@devdigest/shared';
 import { parseUnifiedDiff } from './git/diff-parser.js';
+import { assertSafeRef, assertSafeRelativePath } from './git/simple-git.js';
 
 /**
  * Deterministic MOCK adapters for tests/dev — NO real network. Each mirrors the
@@ -243,6 +244,8 @@ export class MockGitHubClient implements GitHubClient {
 export interface MockGitOptions {
   diff?: string;
   files?: Record<string, string>;
+  /** `readFileAtRef` contents keyed by `'<ref>:<path>'`. */
+  filesAtRef?: Record<string, string>;
   /** Name-only diff result (drives the incremental indexer's "changed files since X" path). */
   diffNameOnly?: string[];
   /** Override `currentHead()` so tests can simulate "sha unchanged since last index". */
@@ -292,6 +295,13 @@ export class MockGitClient implements GitClient {
   }
   async readFile(_repo: RepoRef, path: string): Promise<string> {
     return this.opts.files?.[path] ?? '';
+  }
+  async readFileAtRef(_repo: RepoRef, ref: string, path: string): Promise<string> {
+    assertSafeRef(ref);
+    assertSafeRelativePath(path);
+    const hit = this.opts.filesAtRef?.[`${ref}:${path}`];
+    if (hit === undefined) throw new Error(`Path not found at ${ref}: ${path}`);
+    return hit;
   }
 }
 
