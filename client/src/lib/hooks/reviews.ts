@@ -67,6 +67,8 @@ export function useDeleteRun(prId: string | null | undefined) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.prRuns(prId) });
       qc.invalidateQueries({ queryKey: queryKeys.reviews(prId) });
+      // Files changed: finding dots and group counters come from the smart-diff.
+      qc.invalidateQueries({ queryKey: queryKeys.smartDiff(prId) });
     },
   });
 }
@@ -83,7 +85,10 @@ export function useDeleteReview(prId: string | null | undefined) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (reviewId: string) => api.del<{ ok: boolean }>(`/reviews/${reviewId}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.reviews(prId) }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.reviews(prId) });
+      qc.invalidateQueries({ queryKey: queryKeys.smartDiff(prId) });
+    },
   });
 }
 

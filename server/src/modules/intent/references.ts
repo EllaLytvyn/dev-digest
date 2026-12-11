@@ -30,7 +30,11 @@ const BARE_PATH_RE = /(?<![\w./@-])[\w./@-]+\.(?:md|mdx|txt|rst|adoc)(?![\w-])/g
 const CLOSING_ISSUE_RE = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+#(\d{1,9})\b/gi;
 const BARE_ISSUE_RE = /(?<![\w&/#])#(\d{1,9})\b/g;
 
-/** A path is accepted only when it is repo-relative, traversal-free and inside a doc directory. */
+/** One path segment after decoding: the bare-path alphabet only. Anything else (quotes, <, >,
+ *  spaces, newlines) could break the `<untrusted source="plan:…">` label the path ends up in. */
+const SAFE_SEGMENT_RE = /^[\w.@-]+$/;
+
+/** A path is accepted only when it is repo-relative, traversal-free, in a safe alphabet and inside a doc directory. */
 export function normalizeDocPath(raw: string): string | null {
   let p = raw;
   try {
@@ -42,7 +46,7 @@ export function normalizeDocPath(raw: string): string | null {
   if (p.startsWith('./')) p = p.slice(2);
   if (!p || p.includes('\0') || p.includes('\\') || p.startsWith('/')) return null;
   const segments = p.split('/');
-  if (segments.some((s) => s === '' || s === '.' || s === '..')) return null;
+  if (segments.some((s) => s === '.' || s === '..' || !SAFE_SEGMENT_RE.test(s))) return null;
   const file = segments[segments.length - 1]!.toLowerCase();
   if (!DOC_EXTENSIONS.some((ext) => file.endsWith(ext))) return null;
   const dirs = segments.slice(0, -1).map((s) => s.toLowerCase());
