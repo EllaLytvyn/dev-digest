@@ -1,0 +1,40 @@
+import type { CSSProperties } from "react";
+
+export const gs = {
+  section: { display: "flex", flexDirection: "column", gap: 10 } satisfies CSSProperties,
+  header: {
+    position: "sticky",
+    top: 0,
+    zIndex: 1,
+    display: "flex",
+    alignItems: "center",
+    gap: 8,
+    width: "100%",
+    padding: "8px 4px",
+    background: "var(--bg)",
+    border: "none",
+    borderBottom: "1px solid var(--border)",
+    color: "var(--text)",
+    fontSize: 13,
+    fontWeight: 600,
+    cursor: "pointer",
+    textAlign: "left",
+  } satisfies CSSProperties,
+  findingBadge: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 4,
+    fontSize: 12,
+    fontWeight: 600,
+    color: "var(--crit)",
+  } satisfies CSSProperties,
+  dot: {
+    width: 8,
+    height: 8,
+    borderRadius: "50%",
+    background: "var(--crit)",
+    flexShrink: 0,
+  } satisfies CSSProperties,
+  count: { fontSize: 12, fontWeight: 400, color: "var(--text-muted)" } satisfies CSSProperties,
+  files: { display: "flex", flexDirection: "column", gap: 10 } satisfies CSSProperties,
+};

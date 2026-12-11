@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import type { FindingRecord } from "@devdigest/shared";
-import { countBySeverity, visibleFindings } from "./findings";
+import type { FindingRecord, ReviewRecord } from "@devdigest/shared";
+import { countBySeverity, latestReviewFindings, visibleFindings } from "./findings";
 
 function finding(id: string, severity: string, confidence = 0.9): FindingRecord {
   return {
@@ -54,5 +54,21 @@ describe("visibleFindings", () => {
 
   it("combines hide-low-confidence and severity with AND", () => {
     expect(ids(visibleFindings(FINDINGS, true, "WARNING"))).toEqual(["w2"]);
+  });
+});
+
+describe("latestReviewFindings", () => {
+  const review = (id: string, agent: string | null, ...fs: string[]): ReviewRecord =>
+    ({ id, agent_id: agent, findings: fs.map((f) => finding(f, "WARNING")) }) as ReviewRecord;
+
+  it("keeps only the newest review of each agent (null agent is its own bucket)", () => {
+    const reviews = [
+      review("r3", "A", "a-new"),
+      review("r2", "B", "b1"),
+      review("r1", "A", "a-old"),
+      review("r0", null, "n1"),
+    ];
+    expect(latestReviewFindings(reviews).map((f) => f.id)).toEqual(["a-new", "b1", "n1"]);
+    expect(latestReviewFindings([])).toEqual([]);
   });
 });

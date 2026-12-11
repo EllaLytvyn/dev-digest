@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { SEV, type Severity } from "@devdigest/ui";
 import type { Line } from "./helpers";
 
 /** Co-located styles for the DiffViewer (extracted from inline styles). */
@@ -27,6 +28,13 @@ export const s = {
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
+  } satisfies CSSProperties,
+  findingDot: {
+    width: 8,
+    height: 8,
+    borderRadius: "50%",
+    background: "var(--crit)",
+    flexShrink: 0,
   } satisfies CSSProperties,
   fileStat: { fontSize: 12 } satisfies CSSProperties,
   addText: { color: "var(--code-add-text)" } satisfies CSSProperties,
@@ -90,3 +98,86 @@ export function lineSignFor(kind: Line["kind"]): CSSProperties {
     flexShrink: 0,
   };
 }
+
+/** Left stripe (3px, longhand borders — never mix shorthand + longhand on rerender) in the severity colour. */
+export function findingStripeFor(severity: string): CSSProperties {
+  const c = (SEV[severity as Severity] ?? SEV.INFO).c;
+  return { borderLeftWidth: 3, borderLeftStyle: "solid", borderLeftColor: c };
+}
+
+/** Right-hand severity label on a line that carries findings. */
+export function findingLabelFor(severity: string): CSSProperties {
+  const sev = SEV[severity as Severity] ?? SEV.INFO;
+  return {
+    alignSelf: "center",
+    flexShrink: 0,
+    margin: "0 10px 0 6px",
+    padding: "0 6px",
+    borderRadius: 4,
+    fontSize: 11,
+    fontWeight: 600,
+    lineHeight: "16px",
+    color: sev.c,
+    background: sev.bg,
+  };
+}
+
+/** Card frame of a finding comment: indented like `cs.thread`, severity-coloured left edge. */
+export function findingBorderFor(severity: string): CSSProperties {
+  return {
+    margin: "6px 14px 8px 58px",
+    borderTopWidth: 1,
+    borderTopStyle: "solid",
+    borderTopColor: "var(--border)",
+    borderRightWidth: 1,
+    borderRightStyle: "solid",
+    borderRightColor: "var(--border)",
+    borderBottomWidth: 1,
+    borderBottomStyle: "solid",
+    borderBottomColor: "var(--border)",
+    borderRadius: 6,
+    background: "var(--bg-elevated)",
+    overflow: "hidden",
+    ...findingStripeFor(severity),
+  };
+}
+
+/** Layout of the pieces inside a FindingComment. */
+export const findingCommentStyles = {
+  header: {
+    display: "flex",
+    alignItems: "center",
+    gap: 8,
+    width: "100%",
+    padding: "8px 10px",
+    background: "transparent",
+    border: "none",
+    cursor: "pointer",
+    textAlign: "left",
+    color: "var(--text-primary)",
+  } satisfies CSSProperties,
+  title: (dismissed: boolean): CSSProperties => ({
+    flex: 1,
+    minWidth: 0,
+    fontSize: 13,
+    fontWeight: 600,
+    textDecoration: dismissed ? "line-through" : "none",
+  }),
+  tag: { fontSize: 11, color: "var(--text-muted)" } satisfies CSSProperties,
+  chevron: (open: boolean): CSSProperties => ({
+    color: "var(--text-muted)",
+    transform: open ? "none" : "rotate(-90deg)",
+    transition: "transform .12s",
+  }),
+  body: { padding: "0 10px 10px", display: "flex", flexDirection: "column", gap: 8 } satisfies CSSProperties,
+  prose: { fontSize: 13, lineHeight: "19px", color: "var(--text-secondary)", wordBreak: "break-word" } satisfies CSSProperties,
+  suggestionLabel: {
+    fontSize: 11,
+    fontWeight: 700,
+    textTransform: "uppercase",
+    letterSpacing: "0.06em",
+    color: "var(--text-muted)",
+    marginBottom: 4,
+  } satisfies CSSProperties,
+  actions: { display: "flex", gap: 8 } satisfies CSSProperties,
+} as const;

@@ -3,9 +3,13 @@
 "use client";
 
 import React from "react";
+import { useTranslations } from "next-intl";
+import type { FindingRecord } from "@devdigest/shared";
 import { commentTargetFor, type CommentThread, type DiffCommentApi, cs } from "../comments";
 import { type Line } from "../helpers";
-import { s, lineRowFor, lineSignFor } from "../styles";
+import { topSeverity, type DiffFindingApi } from "../findings";
+import { s, lineRowFor, lineSignFor, findingStripeFor, findingLabelFor } from "../styles";
+import { FindingComment } from "../FindingComment";
 import { CommentThreadView } from "../CommentThreadView";
 import { InlineComposer } from "../InlineComposer";
 
@@ -14,12 +18,17 @@ export function CodeLine({
   path,
   threads,
   commenting,
+  findings,
+  findingApi,
 }: {
   ln: Line;
   path: string;
   threads: CommentThread[];
   commenting?: DiffCommentApi;
+  findings: FindingRecord[];
+  findingApi?: DiffFindingApi;
 }) {
+  const t = useTranslations("prReview");
   const [hover, setHover] = React.useState(false);
   const [composing, setComposing] = React.useState(false);
 
@@ -34,6 +43,7 @@ export function CodeLine({
   const sign = ln.kind === "add" ? "+" : ln.kind === "del" ? "−" : "";
   const target = commenting?.canComment ? commentTargetFor(ln) : null;
   const showAdd = hover && !!target && !composing;
+  const top = findings.length > 0 ? topSeverity(findings) : null;
 
   return (
     <div
@@ -41,7 +51,7 @@ export function CodeLine({
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >
-      <div style={lineRowFor(ln.kind)}>
+      <div style={top ? { ...lineRowFor(ln.kind), ...findingStripeFor(top) } : lineRowFor(ln.kind)}>
         <span className="mono tnum" style={{ ...s.lineNo, position: "relative" }}>
           {showAdd && target && (
             <button
@@ -62,7 +72,16 @@ export function CodeLine({
         <span className="mono" style={s.lineText}>
           {ln.text || " "}
         </span>
+        {top && (
+          <span style={findingLabelFor(top)}>
+            {t(`smartDiff.lineLabel.${top as "CRITICAL" | "WARNING" | "SUGGESTION"}`)}
+          </span>
+        )}
       </div>
+
+      {findingApi &&
+        findingApi.show &&
+        findings.map((f) => <FindingComment key={f.id} f={f} api={findingApi} />)}
 
       {commenting &&
         commenting.showComments &&

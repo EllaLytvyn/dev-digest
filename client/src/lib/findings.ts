@@ -1,7 +1,7 @@
 /* lib/findings.ts — domain rules for review findings shared by the PR detail
    (FindingsPanel, FindingCard, SeverityFilter) and the PR list / run timeline
    (FindingsSummary). Pure functions + constants, no React. */
-import type { FindingRecord, Severity } from "@devdigest/shared";
+import type { FindingRecord, ReviewRecord, Severity } from "@devdigest/shared";
 
 /** Contract severity levels in display order. Type-only on purpose: Next's webpack can't
  *  resolve the `.js` re-exports in @devdigest/shared at runtime, so `Severity.options` is
@@ -46,4 +46,17 @@ export function countBySeverity(findings: FindingRecord[]): Record<Severity, num
 /** Format a finding's line range ("11" when single-line, else "11-15"). */
 export function lineLabel(f: Pick<FindingRecord, "start_line" | "end_line">): string {
   return f.start_line === f.end_line ? `${f.start_line}` : `${f.start_line}-${f.end_line}`;
+}
+
+/** Findings of the newest review of each agent. Input is newest-first (as `/pulls/:id/reviews`
+ *  returns it); reviews without an `agent_id` form one bucket of their own. */
+export function latestReviewFindings(reviews: ReviewRecord[]): FindingRecord[] {
+  const seen = new Set<string | null>();
+  const out: FindingRecord[] = [];
+  for (const r of reviews) {
+    if (seen.has(r.agent_id)) continue;
+    seen.add(r.agent_id);
+    out.push(...r.findings);
+  }
+  return out;
 }

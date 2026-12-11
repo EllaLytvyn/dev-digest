@@ -15,9 +15,14 @@ import {
   type CommentThread,
   type DiffCommentApi,
 } from "../comments";
+import { findingKey, partitionFindings, type DiffFindingApi } from "../findings";
+import type { FindingRecord } from "@devdigest/shared";
 import { s, chevronFor } from "../styles";
 import { CodeLine } from "../CodeLine";
 import { OutdatedComments } from "../OutdatedComments";
+import { OutsideDiffFindings } from "../OutsideDiffFindings";
+
+const NO_FINDINGS: FindingRecord[] = [];
 
 /** Threads anchored to a given parsed line (RIGHT=new, LEFT=old). */
 function threadsForLine(ln: Line, matched: Map<string, CommentThread[]>): CommentThread[] {
@@ -30,8 +35,26 @@ function threadsForLine(ln: Line, matched: Map<string, CommentThread[]>): Commen
   return out;
 }
 
-export function FileCard({ file, commenting }: { file: PrFile; commenting?: DiffCommentApi }) {
+/** Findings anchored to a parsed line (findings always sit on the RIGHT/new side). */
+function findingsForLine(ln: Line, matched: Map<string, FindingRecord[]>): FindingRecord[] {
+  if (matched.size === 0 || ln.kind === "hunk") return NO_FINDINGS;
+  const key = findingKey({ start_line: ln.newNo ?? -1 });
+  return (ln.kind === "add" || ln.kind === "ctx") && key ? (matched.get(key) ?? NO_FINDINGS) : NO_FINDINGS;
+}
+
+export function FileCard({
+  file,
+  commenting,
+  findings,
+  hasFindings,
+}: {
+  file: PrFile;
+  commenting?: DiffCommentApi;
+  findings?: DiffFindingApi;
+  hasFindings?: boolean;
+}) {
   const t = useTranslations("shell");
+  const tp = useTranslations("prReview");
   const [open, setOpen] = React.useState(
     (file.additions ?? 0) + (file.deletions ?? 0) <= AUTO_EXPAND_MAX_LINES
   );
@@ -40,13 +63,23 @@ export function FileCard({ file, commenting }: { file: PrFile; commenting?: Diff
   // Group this file's comments into threads, then split into ones we can anchor
   // to a rendered line vs. "outdated" (GitHub dropped the line / it's not here).
   const comments = commenting?.comments;
+  const renderedKeys = React.useMemo(() => {
+    const keys = new Set<string>();
+    for (const ln of lines) for (const k of keysForLine(ln)) keys.add(k);
+    return keys;
+  }, [lines]);
+
   const { matched, outdated } = React.useMemo(() => {
     if (!comments) return { matched: new Map<string, CommentThread[]>(), outdated: [] };
     const fileThreads = buildThreads(comments.filter((c) => c.path === file.path));
-    const renderedKeys = new Set<string>();
-    for (const ln of lines) for (const k of keysForLine(ln)) renderedKeys.add(k);
     return partitionThreads(fileThreads, renderedKeys);
-  }, [comments, file.path, lines]);
+  }, [comments, file.path, renderedKeys]);
+
+  const allFindings = findings?.findings ?? NO_FINDINGS;
+  const { matched: matchedFindings, outside } = React.useMemo(
+    () => partitionFindings(allFindings.filter((f) => f.file === file.path), renderedKeys),
+    [allFindings, file.path, renderedKeys],
+  );
 
   const commentCount = commenting
     ? commenting.comments.filter((c) => c.path === file.path).length
@@ -64,6 +97,14 @@ export function FileCard({ file, commenting }: { file: PrFile; commenting?: Diff
           <span style={s.addText}>+{file.additions}</span>{" "}
           <span style={s.delText}>−{file.deletions}</span>
         </span>
+        {hasFindings && (
+          <span
+            role="img"
+            aria-label={tp("smartDiff.fileHasFindings")}
+            title={tp("smartDiff.fileHasFindings")}
+            style={s.findingDot}
+          />
+        )}
         {commentCount > 0 && (
           <span
             style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, color: "var(--text-muted)" }}
@@ -85,10 +126,15 @@ export function FileCard({ file, commenting }: { file: PrFile; commenting?: Diff
                 path={file.path}
                 threads={threadsForLine(ln, matched)}
                 commenting={commenting}
+                findings={findingsForLine(ln, matchedFindings)}
+                findingApi={findings}
               />
             ))
           )}
           {commenting && commenting.showComments && <OutdatedComments threads={outdated} />}
+          {findings && findings.show && outside.length > 0 && (
+            <OutsideDiffFindings findings={outside} api={findings} />
+          )}
         </div>
       )}
     </div>

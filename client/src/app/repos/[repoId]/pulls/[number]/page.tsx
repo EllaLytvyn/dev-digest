@@ -163,6 +163,7 @@ export default function PRDetailPage() {
               invalidateRunHistory();
               invalidateIntent();
               refetchReviews();
+              if (prId) qc.invalidateQueries({ queryKey: queryKeys.smartDiff(prId) });
             }}
           />
         )}
