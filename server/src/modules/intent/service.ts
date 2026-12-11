@@ -68,18 +68,12 @@ const NOOP_LOG: IntentLog = { info: () => undefined };
 export class IntentService {
   constructor(private readonly deps: IntentServiceDeps) {}
 
-  /** Stored intent, or compute-and-store when there is none. */
-  async getOrCompute(
-    workspaceId: string,
-    prId: string,
-    log: IntentLog = NOOP_LOG,
-    ctx: IntentCtx = {},
-  ): Promise<PrIntentRecord> {
-    const { pull, repo } = await this.load(workspaceId, prId);
+  /** Stored intent, or `null` when nothing has computed it yet. Never calls the model. */
+  async get(workspaceId: string, prId: string): Promise<PrIntentRecord | null> {
+    const pull = await this.deps.repo.getPull(workspaceId, prId);
+    if (!pull) throw new NotFoundError('Pull request not found');
     const stored = await this.deps.repo.getIntent(pull.id);
-    if (stored) return { ...stored, pr_id: pull.id };
-    const diff = await this.deps.loadDiff(workspaceId, pull, repo);
-    return { ...(await this.compute(workspaceId, pull, repo, diff, log, ctx)), pr_id: pull.id };
+    return stored ? { ...stored, pr_id: pull.id } : null;
   }
 
   /** Always calls the model and overwrites the stored intent. */
