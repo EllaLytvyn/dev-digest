@@ -6,11 +6,11 @@ import { api } from "../api";
 import type { PrIntentRecord } from "@devdigest/shared";
 import { queryKeys } from "./keys";
 
-/** GET /pulls/:id/intent — computed on first read, then served from the DB. */
+/** GET /pulls/:id/intent — the stored intent, or `null` when nothing has computed it yet. */
 export function useIntent(prId: string | null | undefined) {
   return useQuery({
     queryKey: queryKeys.intent(prId),
-    queryFn: () => api.get<PrIntentRecord>(`/pulls/${prId}/intent`),
+    queryFn: () => api.get<PrIntentRecord | null>(`/pulls/${prId}/intent`),
     enabled: !!prId,
   });
 }

@@ -1,15 +1,20 @@
 {
+  "title": "BLAST RADIUS",
+  "loading": "Loading blast radius…",
+  "errorTitle": "Couldn't load the blast radius",
+  "definedIn": "Defined in {files}",
+  "noCallers": "No callers found in the index.",
   "stat": {
-    "symbols": "symbols",
-    "callers": "callers",
-    "endpoints": "endpoints",
+    "symbols": "{count, plural, one {# symbol} other {# symbols}}",
+    "callers": "{count, plural, one {# caller} other {# callers}}",
+    "endpoints": "{count, plural, one {# endpoint} other {# endpoints}}",
     "crons": "cron/jobs"
   },
   "view": {
     "tree": "tree",
     "graph": "graph"
   },
-  "callerCount": "{count} callers",
+  "callerCount": "{count, plural, one {# caller} other {# callers}}",
   "noDownstream": "{count} changed symbol(s), no downstream callers found.",
   "graph": {
     "empty": "No downstream callers to graph.",
