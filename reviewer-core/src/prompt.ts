@@ -1,4 +1,5 @@
 import type { ChatMessage, PromptAssembly } from '@devdigest/shared';
+import { describeSection, type PromptSectionMeta } from './prompt-report.js';
 
 /**
  * Prompt assembly + prompt-injection hardening.
@@ -81,6 +82,8 @@ export interface PromptParts {
 export interface AssembledPrompt {
   messages: ChatMessage[];
   assembly: PromptAssembly;
+  /** Size/trust metadata per rendered section (no content) — see prompt-report.ts. */
+  sections: PromptSectionMeta[];
 }
 
 /**
@@ -107,26 +110,86 @@ export function assemblePrompt(parts: PromptParts): AssembledPrompt {
       ? parts.prDescription.slice(0, MAX_PR_DESCRIPTION_CHARS)
       : undefined;
 
+  // Each rendered block is recorded next to its metadata so `chars` measures exactly
+  // what the model receives (heading + <untrusted> wrapper included). Metadata only.
   const userSections: string[] = [];
-  if (parts.task) userSections.push(parts.task);
+  const sections: PromptSectionMeta[] = [
+    describeSection({ name: 'system', source: 'agent', trust: 'trusted', rendered: parts.system }),
+    describeSection({
+      name: 'injection_guard',
+      source: 'reviewer-core',
+      trust: 'trusted',
+      rendered: INJECTION_GUARD,
+    }),
+  ];
+  const push = (
+    name: string,
+    source: string,
+    trust: 'trusted' | 'untrusted',
+    rendered: string,
+    extra: {
+      truncated?: boolean;
+      items?: { label: string; chars: number }[];
+      /** Content length without heading/wrapper — the fingerprint threshold uses it. */
+      contentChars?: number;
+    } = {},
+  ): void => {
+    userSections.push(rendered);
+    sections.push(describeSection({ name, source, trust, rendered, ...extra }));
+  };
+
+  if (parts.task) push('task', 'caller', 'trusted', parts.task);
   if (prDescription) {
-    userSections.push(`## PR description\n${wrapUntrusted('pr-description', prDescription)}`);
+    push(
+      'pr_description',
+      'pr-author',
+      'untrusted',
+      `## PR description\n${wrapUntrusted('pr-description', prDescription)}`,
+      {
+        truncated: (parts.prDescription?.length ?? 0) > MAX_PR_DESCRIPTION_CHARS,
+        contentChars: prDescription.length,
+      },
+    );
   }
-  if (skillsBlock) userSections.push(`## Skills / rules\n${skillsBlock}`);
-  if (memoryBlock) userSections.push(`## Relevant memory\n${memoryBlock}`);
+  if (skillsBlock) {
+    push('skills', 'skills', 'trusted', `## Skills / rules\n${skillsBlock}`, {
+      items: parts.skills!.map((k, i) => ({ label: `skill-${i}`, chars: k.length })),
+      contentChars: skillsBlock.length,
+    });
+  }
+  if (memoryBlock) {
+    push('memory', 'memory', 'trusted', `## Relevant memory\n${memoryBlock}`, {
+      contentChars: memoryBlock.length,
+    });
+  }
   if (parts.repoMap && parts.repoMap.trim().length > 0) {
-    userSections.push(`## Repo skeleton\n${wrapUntrusted('repo-map', parts.repoMap)}`);
+    push('repo_map', 'repo-intel', 'untrusted', `## Repo skeleton\n${wrapUntrusted('repo-map', parts.repoMap)}`, {
+      contentChars: parts.repoMap.length,
+    });
   }
-  if (specsBlock) userSections.push(`## Project context\n${specsBlock}`);
+  if (specsBlock) {
+    push('specs', 'project-context', 'untrusted', `## Project context\n${specsBlock}`, {
+      items: parts.specs!.map((k, i) => ({ label: `spec-${i}`, chars: k.length })),
+      contentChars: parts.specs!.reduce((n, s) => n + s.length, 0),
+    });
+  }
   if (parts.callers && parts.callers.trim().length > 0) {
-    userSections.push(
+    push(
+      'callers',
+      'repo-intel',
+      'untrusted',
       `## Callers of changed symbols\n${wrapUntrusted('callers', parts.callers)}`,
+      { contentChars: parts.callers.length },
     );
   }
   if (parts.intent && parts.intent.trim().length > 0) {
-    userSections.push(`## Intent\n${wrapUntrusted('intent', parts.intent)}`);
+    push('intent', 'intent-classifier', 'untrusted', `## Intent\n${wrapUntrusted('intent', parts.intent)}`, {
+      contentChars: parts.intent.length,
+    });
   }
-  userSections.push(`## Diff to review\n${wrapUntrusted('diff', parts.diff)}`);
+  push('diff', 'diff', 'untrusted', `## Diff to review\n${wrapUntrusted('diff', parts.diff)}`, {
+    contentChars: parts.diff.length,
+  });
 
   const user = userSections.join('\n\n');
 
@@ -146,5 +209,5 @@ export function assemblePrompt(parts: PromptParts): AssembledPrompt {
     user,
   };
 
-  return { messages, assembly };
+  return { messages, assembly, sections };
 }

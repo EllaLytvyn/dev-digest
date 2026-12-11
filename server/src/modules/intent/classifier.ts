@@ -1,5 +1,7 @@
 import { Intent } from '@devdigest/shared';
 import type { ChatMessage, LLMProvider, StructuredResult, UnifiedDiff } from '@devdigest/shared';
+import { describeSection } from '@devdigest/reviewer-core';
+import type { PromptSectionMeta } from '@devdigest/reviewer-core';
 import { wrapUntrusted } from '../../platform/prompt.js';
 import {
   INLINE_PLAN_KEYWORDS,
@@ -82,6 +84,8 @@ export interface ClassifierComposition {
 export interface ClassifierInput {
   messages: ChatMessage[];
   composition: ClassifierComposition;
+  /** Content-free per-section metadata for the `prompt_assembly` log record. */
+  sections: PromptSectionMeta[];
 }
 
 /** Paths and `@@` headers only; never a `+` / `-` line. */
@@ -111,31 +115,83 @@ export function buildClassifierInput(args: {
   const body = rawBody.length > bodyLimit ? rawBody.slice(0, bodyLimit) : rawBody;
   const skeleton = buildFileSkeleton(diff);
 
-  const sections: string[] = [`## PR title\n${wrapUntrusted('pr-title', pull.title)}`];
+  const sections: string[] = [];
+  // Metadata twin of `sections` for the structured prompt log: sizes and provenance only.
+  // Sources are PR-author / plan paths / issue numbers (identifiers); bodies are never recorded.
+  const meta: PromptSectionMeta[] = [
+    describeSection({ name: 'system', source: 'intent-classifier', trust: 'trusted', rendered: CLASSIFIER_SYSTEM_PROMPT }),
+  ];
+  const add = (
+    name: string,
+    source: string,
+    trust: 'trusted' | 'untrusted',
+    rendered: string,
+    // `contentChars` = content without heading/wrapper; the fingerprint threshold uses it
+    // (see describeSection) so a short title is never hashed just because the wrapper is long.
+    extra: { truncated?: boolean; items?: { label: string; chars: number }[]; contentChars?: number } = {},
+  ): void => {
+    sections.push(rendered);
+    meta.push(describeSection({ name, source, trust, rendered, ...extra }));
+  };
+
+  add('pr_title', 'pr-author', 'untrusted', `## PR title\n${wrapUntrusted('pr-title', pull.title)}`, {
+    contentChars: pull.title.length,
+  });
 
   if (inlinePlan) {
+    // The body is reported as the `plan` section below, so it has no pr_description entry.
     sections.push('## PR description\n(the description is an embedded plan/spec — see "Plan / spec" below)');
   } else if (body.trim()) {
-    sections.push(`## PR description\n${wrapUntrusted('pr-description', body)}`);
+    add('pr_description', 'pr-author', 'untrusted', `## PR description\n${wrapUntrusted('pr-description', body)}`, {
+      truncated: rawBody.length > body.length,
+      contentChars: body.length,
+    });
   } else {
     sections.push('## PR description\n(empty)');
   }
 
   const planBlocks: string[] = [];
-  if (inlinePlan) planBlocks.push(wrapUntrusted('plan:inline', body));
-  for (const d of resolved.docs) planBlocks.push(wrapUntrusted(`plan:${d.path}`, d.content));
-  if (planBlocks.length > 0) sections.push(`## Plan / spec\n${planBlocks.join('\n\n')}`);
+  const planItems: { label: string; chars: number }[] = [];
+  if (inlinePlan) {
+    planBlocks.push(wrapUntrusted('plan:inline', body));
+    planItems.push({ label: 'inline', chars: body.length });
+  }
+  for (const d of resolved.docs) {
+    planBlocks.push(wrapUntrusted(`plan:${d.path}`, d.content));
+    planItems.push({ label: d.path, chars: d.content.length });
+  }
+  if (planBlocks.length > 0) {
+    add('plan', 'plan', 'untrusted', `## Plan / spec\n${planBlocks.join('\n\n')}`, {
+      truncated: inlinePlan && rawBody.length > body.length,
+      items: planItems,
+      contentChars: planItems.reduce((n, i) => n + i.chars, 0),
+    });
+  }
 
   if (resolved.issues.length > 0) {
-    sections.push(
+    add(
+      'issues',
+      'github-issues',
+      'untrusted',
       `## Linked issues\n${resolved.issues
         .map((i) => wrapUntrusted(`issue-${i.number}`, `${i.title}\n\n${i.body}`.trim()))
         .join('\n\n')}`,
+      {
+        items: resolved.issues.map((i) => ({ label: `#${i.number}`, chars: i.body.length })),
+        contentChars: resolved.issues.reduce((n, i) => n + i.title.length + i.body.length, 0),
+      },
     );
   }
 
-  sections.push(
+  add(
+    'changed_files',
+    'diff-skeleton',
+    'untrusted',
     `## Changed files (paths and hunk headers only)\n${wrapUntrusted('changed-files', skeleton.text || '(no files)')}`,
+    {
+      items: diff.files.slice(0, MAX_FILES).map((f) => ({ label: f.path, chars: f.path.length })),
+      contentChars: skeleton.text.length,
+    },
   );
 
   return {
@@ -143,6 +199,7 @@ export function buildClassifierInput(args: {
       { role: 'system', content: CLASSIFIER_SYSTEM_PROMPT },
       { role: 'user', content: sections.join('\n\n') },
     ],
+    sections: meta,
     composition: {
       titleChars: pull.title.length,
       bodyChars: body.length,

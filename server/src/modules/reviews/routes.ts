@@ -39,6 +39,8 @@ export default async function reviewsRoutes(appBase: FastifyInstance) {
       req.params.id,
       targets,
       req.log,
+      // req.id (UUID) = correlation id of this click: ties the N background runs together.
+      req.id,
     );
     return { pr_id: req.params.id, runs, reviews };
   });

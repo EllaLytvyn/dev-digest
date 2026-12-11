@@ -9,6 +9,7 @@ import { REVIEW_STRATEGY } from './constants.js';
 import { renderSkill, selectPromptSkills, taskLine } from './helpers.js';
 import { loadDiff } from './diff-loader.js';
 import { buildIntentService } from '../intent/factory.js';
+import { toPromptLogRecord, formatPromptLogLine } from '../../platform/prompt-log.js';
 
 /** Thrown by a run when the user cancels it mid-flight (between map files). */
 export class RunCancelledError extends Error {
@@ -59,6 +60,9 @@ export class ReviewRunExecutor {
     repo: typeof schema.repos.$inferSelect,
     jobs: { agent: AgentRow; runId: string }[],
     logger?: Logger,
+    // Request id of the click that started these runs. Explicit parameter: the runs
+    // execute in the background after the response, so no request context is available.
+    correlationId?: string,
   ): Promise<void> {
     // ONE logger fanned out over every queued run: shared pre-work (diff +
     // intent) is streamed into each target agent's Live Log and persisted into
@@ -108,7 +112,9 @@ export class ReviewRunExecutor {
 
     // Intent is computed ONCE per executeRuns and shared by every agent.
     // computeForRun never throws; a null result simply omits the section.
-    const intent = await buildIntentService(this.container).computeForRun(workspaceId, pull, repo, diff, runLog);
+    const intent = await buildIntentService(this.container).computeForRun(workspaceId, pull, repo, diff, runLog, {
+      ...(correlationId ? { correlationId } : {}),
+    });
 
     for (const { agent, runId } of jobs) {
       // Cancelled while queued behind an earlier agent: cancelRun already marked the row
@@ -123,7 +129,7 @@ export class ReviewRunExecutor {
         `review: agent "${agent.name}" started (${agent.provider}/${agent.model})`,
       );
       try {
-        const outcome = await this.runOneAgent(workspaceId, pull, repo, diff, agent, runId, runLog, intent);
+        const outcome = await this.runOneAgent(workspaceId, pull, repo, diff, agent, runId, runLog, intent, correlationId);
         logger?.info(
           {
             runId,
@@ -156,6 +162,7 @@ export class ReviewRunExecutor {
     runId: string,
     parentLog: RunLogger,
     intent: string | null,
+    correlationId?: string,
   ): Promise<RunOutcome> {
     const start = Date.now();
     // Narrow the fanned-out pre-work logger to THIS run; the shared diff/intent
@@ -253,6 +260,19 @@ export class ReviewRunExecutor {
         ...(skills.length > 0 ? { skills } : {}),
         sessionId: `${repo.owner}/${repo.name}#${pull.number}:${agent.name}`,
         onEvent: (e) => runLog.event(e.kind, e.msg, e.data),
+        // Prompt-assembly record: metadata only (sizes, provenance), never content.
+        // Two ids with different roles: correlationId (request id) groups the intent
+        // call + every agent run of one click; runId (agent_runs.id) is the durable key
+        // for the trace drawer. `data` goes over SSE to the browser, hence metadata only.
+        // runLog is narrowed to this run: Live Log gets `msg`, pino gets the record.
+        onPromptAssembled: (r) => {
+          const rec = toPromptLogRecord(
+            { component: 'review', provider: agent.provider, ...r },
+            { correlationId: correlationId ?? null, runId },
+            { verbose: this.container.config.promptLog?.verbose === true },
+          );
+          runLog.info(formatPromptLogLine(rec), rec);
+        },
         checkCancelled: () => {
           if (this.container.runBus.isCancelled(runId)) throw new RunCancelledError();
         },

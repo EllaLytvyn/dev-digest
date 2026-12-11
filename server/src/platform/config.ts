@@ -2,6 +2,7 @@ import 'dotenv/config';
 import { z } from 'zod';
 import { homedir } from 'node:os';
 import { join, isAbsolute, resolve } from 'node:path';
+import { promptLogVerboseRefusal } from './local-only.js';
 
 /**
  * Central, zod-validated environment config. Loaded once at startup.
@@ -43,6 +44,10 @@ const EnvSchema = z.object({
     (v) => (v === '' ? undefined : v),
     z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).optional(),
   ),
+  // Opt-in verbose prompt-assembly logging (paths, sizes, fingerprints — never
+  // content). Same ''→undefined coercion as LOG_LEVEL because .env.example ships
+  // it set; the local-only gate is applied in loadConfig() below.
+  PROMPT_LOG_VERBOSE: z.preprocess((v) => (v === '' ? undefined : v), z.enum(['true', 'false']).optional()),
 });
 
 export type AppConfig = {
@@ -75,6 +80,12 @@ export type AppConfig = {
    * EXACTLY like the ripgrep-only baseline.
    */
   repoIntelEnabled: boolean;
+  /**
+   * Prompt-assembly logging detail. `verbose` is true only when requested AND
+   * the local-only gate allows it; `refused` carries the reason when it was
+   * requested but denied (logged as a warning at startup, never fatal).
+   */
+  promptLog: { verbose: boolean; refused: string | null };
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -82,6 +93,18 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const cloneDirRaw =
     parsed.DEVDIGEST_CLONE_DIR ?? join(homedir(), '.devdigest', 'workspace');
   const cloneDir = isAbsolute(cloneDirRaw) ? cloneDirRaw : resolve(process.cwd(), cloneDirRaw);
+  // Only the user-supplied extra hosts count for the gate — computed BEFORE the
+  // built-in loopback names are merged into `allowedHosts`.
+  const extraAllowedHosts = (parsed.API_ALLOWED_HOSTS ?? '')
+    .split(',')
+    .map((h) => h.trim().toLowerCase())
+    .filter((h) => h.length > 0);
+  const verboseRequested = parsed.PROMPT_LOG_VERBOSE === 'true';
+  const verboseRefusal = promptLogVerboseRefusal({
+    nodeEnv: parsed.NODE_ENV,
+    apiHost: parsed.API_HOST,
+    extraAllowedHosts,
+  });
   return {
     databaseUrl: parsed.DATABASE_URL,
     apiPort: parsed.API_PORT,
@@ -104,5 +127,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     webOrigin: `http://localhost:${parsed.WEB_PORT}`,
     embeddingsEnabled: parsed.EMBEDDINGS_ENABLED === 'true',
     repoIntelEnabled: parsed.REPO_INTEL_ENABLED !== 'false',
+    // Fail-closed: a refused request does not fail startup, it forces verbose off.
+    promptLog: {
+      verbose: verboseRequested && verboseRefusal === null,
+      refused: verboseRequested ? verboseRefusal : null,
+    },
   };
 }

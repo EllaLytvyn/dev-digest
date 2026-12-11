@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { LLMProvider, StructuredResult } from '@devdigest/shared';
 import { MockLLMProvider, MockGitClient } from '../../server/src/adapters/mocks.js';
-import { reviewPullRequest } from '../src/index.js';
+import { reviewPullRequest, type PromptAssemblyReport } from '../src/index.js';
 
 /**
  * Engine-level test for reviewPullRequest (the core lifted out of the server's
@@ -134,5 +134,45 @@ describe('reviewPullRequest (engine)', () => {
     await reviewPullRequest({ systemPrompt: 's', model: 'm', diff, llm: recorder, sessionId: 'sess-abc' });
     expect(seen.length).toBeGreaterThan(0);
     expect(seen.every((s) => s === 'sess-abc')).toBe(true);
+  });
+
+  it('onPromptAssembled once per LLM call', async () => {
+    const diff = await new MockGitClient().diff();
+    const reports: PromptAssemblyReport[] = [];
+    await reviewPullRequest({
+      systemPrompt: 's', model: 'gpt-4.1', diff,
+      llm: new MockLLMProvider('openai', { structured: fixture }),
+      onPromptAssembled: (r) => reports.push(r),
+    });
+    expect(reports).toHaveLength(1);
+    expect(reports[0]!.chunk.count).toBe(1);
+    expect(reports[0]!.model).toBe('gpt-4.1');
+    const labels = reports[0]!.sections.find((x) => x.name === 'diff')!.items!.map((i) => i.label);
+    expect(labels).toContain('src/config.ts');
+
+    const two = { ...diff, files: [diff.files[0]!, { ...diff.files[0]!, path: 'src/b.ts' }] };
+    const mr: PromptAssemblyReport[] = [];
+    await reviewPullRequest({
+      systemPrompt: 's', model: 'm', diff: two, strategy: 'map-reduce',
+      llm: new MockLLMProvider('openai', { structured: fixture }),
+      onPromptAssembled: (r) => mr.push(r),
+    });
+    expect(mr).toHaveLength(2);
+  });
+
+  it('observer that throws does not fail the review', async () => {
+    const diff = await new MockGitClient().diff();
+    const run = (onPromptAssembled?: () => void) =>
+      reviewPullRequest({
+        systemPrompt: 's', model: 'm', diff,
+        llm: new MockLLMProvider('openai', { structured: fixture }),
+        ...(onPromptAssembled ? { onPromptAssembled } : {}),
+      });
+    const base = await run();
+    const out = await run(() => {
+      throw new Error('boom');
+    });
+    expect(out.grounding).toBe(base.grounding);
+    expect(out.review.findings).toEqual(base.review.findings);
   });
 });

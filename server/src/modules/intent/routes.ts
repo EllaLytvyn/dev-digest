@@ -1,9 +1,19 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { PrIntentRecord } from '@devdigest/shared';
 import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
 import { buildIntentService } from './factory.js';
+import type { IntentLog } from './service.js';
+
+/**
+ * Adapts the request logger to `IntentLog`. A structured record goes in as the pino merge object
+ * (so `event: 'prompt_assembly'` is a queryable field); plain lines stay message-only.
+ * `req.id` (UUID, server-generated) is the correlationId passed alongside it.
+ */
+function reqLog(req: FastifyRequest): IntentLog {
+  return { info: (m, d) => (d === undefined ? req.log.info(m) : req.log.info(d as object, m)) };
+}
 
 /**
  * PR intent. Workspace-scoped.
@@ -24,7 +34,7 @@ export default async function intentRoutes(appBase: FastifyInstance) {
     },
     async (req) => {
       const { workspaceId } = await getContext(container, req);
-      return service.getOrCompute(workspaceId, req.params.id, { info: (m) => req.log.info(m) });
+      return service.getOrCompute(workspaceId, req.params.id, reqLog(req), { correlationId: req.id });
     },
   );
 
@@ -37,7 +47,7 @@ export default async function intentRoutes(appBase: FastifyInstance) {
     },
     async (req) => {
       const { workspaceId } = await getContext(container, req);
-      return service.recompute(workspaceId, req.params.id, { info: (m) => req.log.info(m) });
+      return service.recompute(workspaceId, req.params.id, reqLog(req), { correlationId: req.id });
     },
   );
 }

@@ -31,5 +31,7 @@ export function buildIntentService(container: Container): IntentService {
       repo.clonePath ? readContainedFile(repo.clonePath, path) : null,
     resolveModel: (workspaceId) => resolveFeatureModel(container, workspaceId, INTENT_FEATURE),
     llm: (provider) => container.llm(provider),
+    // Optional chaining: some tests build a partial config. Fail-closed → basic detail.
+    promptLogVerbose: container.config.promptLog?.verbose === true,
   });
 }
