@@ -10,6 +10,11 @@ afterEach(cleanup);
 const finding = {
   id: "f1",
   severity: "WARNING",
+  category: "bug",
+  file: "src/a.ts",
+  start_line: 3,
+  end_line: 5,
+  confidence: 0.72,
   title: "Unchecked input",
   rationale: "Rationale body text",
   suggestion: null,
@@ -28,6 +33,9 @@ describe("FindingComment", () => {
     const header = screen.getByRole("button", { name: /collapse/i });
     expect(header).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText("Rationale body text")).toBeInTheDocument();
+
+    expect(screen.getByText("src/a.ts:3-5")).toBeInTheDocument();
+    expect(screen.getByText(/72%/)).toBeInTheDocument();
 
     fireEvent.click(header);
     expect(screen.queryByText("Rationale body text")).not.toBeInTheDocument();

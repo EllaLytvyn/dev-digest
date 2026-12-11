@@ -1,1 +1,1 @@
-export { FindingsSummary } from "./FindingsSummary";
+export { FindingsSummary, SeverityCounts } from "./FindingsSummary";

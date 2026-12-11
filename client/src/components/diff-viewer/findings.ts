@@ -7,7 +7,7 @@ import { lineKey } from "./comments";
 /** What the viewer needs to render findings inline and act on them. */
 export interface DiffFindingApi {
   findings: FindingRecord[];
-  /** When false, finding comments are hidden (stripe + label stay). */
+  /** When false, the diff stays clean: no finding strips, cards or outside-diff block. */
   show: boolean;
   pendingId: string | null;
   onAction(f: FindingRecord, action: FindingActionKind): void;
@@ -38,9 +38,10 @@ export function partitionFindings(
   return { matched, outside };
 }
 
-/** The most severe finding of a non-empty list (colours the stripe). */
+/** The most severe finding of a list (colours the stripe and dots). An empty list gives CRITICAL:
+ *  the dot comes from the smart-diff query and may show before the reviews list has loaded. */
 export function topSeverity(list: FindingRecord[]): FindingRecord["severity"] {
-  let best = list[0]!.severity;
+  let best = list[0]?.severity ?? "CRITICAL";
   for (const f of list) {
     if ((SEVERITY_ORDER[f.severity] ?? 9) < (SEVERITY_ORDER[best] ?? 9)) best = f.severity;
   }

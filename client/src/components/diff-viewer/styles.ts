@@ -29,12 +29,20 @@ export const s = {
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
   } satisfies CSSProperties,
-  findingDot: {
+  findingDot: (sev: Severity): CSSProperties => ({
     width: 8,
     height: 8,
     borderRadius: "50%",
-    background: "var(--crit)",
+    background: SEV[sev].c,
     flexShrink: 0,
+  }),
+  fileFindings: {
+    display: "inline-flex",
+    flexShrink: 0,
+    gap: 10,
+    fontSize: 12,
+    textDecoration: "underline dotted",
+    textUnderlineOffset: 3,
   } satisfies CSSProperties,
   fileStat: { fontSize: 12 } satisfies CSSProperties,
   addText: { color: "var(--code-add-text)" } satisfies CSSProperties,
@@ -72,6 +80,12 @@ export const s = {
     color: "var(--text-primary)",
     paddingRight: 12,
   } satisfies CSSProperties,
+  findingToggles: {
+    display: "flex",
+    flexDirection: "column",
+    gap: 2,
+    flexShrink: 0,
+  } satisfies CSSProperties,
 } as const;
 
 /** Chevron rotates 90deg when the file card is open. */
@@ -103,6 +117,39 @@ export function lineSignFor(kind: Line["kind"]): CSSProperties {
 export function findingStripeFor(severity: string): CSSProperties {
   const c = (SEV[severity as Severity] ?? SEV.INFO).c;
   return { borderLeftWidth: 3, borderLeftStyle: "solid", borderLeftColor: c };
+}
+
+/** A line that carries findings: a clickable strip — stripe, tint of the same severity, thin frame. */
+export function findingLineFor(severity: Severity): CSSProperties {
+  return {
+    ...findingStripeFor(severity),
+    borderTopWidth: 1,
+    borderTopStyle: "solid",
+    borderTopColor: "var(--accent-text)",
+    borderBottomWidth: 1,
+    borderBottomStyle: "solid",
+    borderBottomColor: "var(--accent-text)",
+    background: SEV[severity].bg,
+    cursor: "pointer",
+  };
+}
+
+/** One icon button per finding at the end of its line: filled = its card is open. */
+export function findingToggleFor(severity: Severity, open: boolean): CSSProperties {
+  const c = SEV[severity].c;
+  return {
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    width: 22,
+    height: 20,
+    padding: 0,
+    border: `1px solid ${c}`,
+    borderRadius: 4,
+    background: open ? c : "transparent",
+    color: open ? "var(--bg-primary)" : c,
+    cursor: "pointer",
+  };
 }
 
 /** Right-hand severity label on a line that carries findings. */
@@ -146,30 +193,39 @@ export function findingBorderFor(severity: string): CSSProperties {
 export const findingCommentStyles = {
   header: {
     display: "flex",
-    alignItems: "center",
-    gap: 8,
+    alignItems: "flex-start",
+    gap: 12,
     width: "100%",
-    padding: "8px 10px",
+    padding: "12px 14px",
     background: "transparent",
     border: "none",
     cursor: "pointer",
     textAlign: "left",
     color: "var(--text-primary)",
   } satisfies CSSProperties,
+  headerMain: { flex: 1, minWidth: 0 } satisfies CSSProperties,
+  titleRow: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" } satisfies CSSProperties,
+  location: { fontSize: 13, color: "var(--text-secondary)" } satisfies CSSProperties,
+  metaRow: { display: "flex", alignItems: "center", gap: 12, marginTop: 4, flexWrap: "wrap" } satisfies CSSProperties,
   title: (dismissed: boolean): CSSProperties => ({
-    flex: 1,
-    minWidth: 0,
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: 600,
     textDecoration: dismissed ? "line-through" : "none",
   }),
   tag: { fontSize: 11, color: "var(--text-muted)" } satisfies CSSProperties,
   chevron: (open: boolean): CSSProperties => ({
     color: "var(--text-muted)",
-    transform: open ? "none" : "rotate(-90deg)",
+    transform: open ? "rotate(180deg)" : "none",
     transition: "transform .12s",
+    flexShrink: 0,
   }),
-  body: { padding: "0 10px 10px", display: "flex", flexDirection: "column", gap: 8 } satisfies CSSProperties,
+  body: {
+    padding: "12px 14px 14px",
+    borderTop: "1px solid var(--border)",
+    display: "flex",
+    flexDirection: "column",
+    gap: 12,
+  } satisfies CSSProperties,
   prose: { fontSize: 13, lineHeight: "19px", color: "var(--text-secondary)", wordBreak: "break-word" } satisfies CSSProperties,
   suggestionLabel: {
     fontSize: 11,

@@ -48,15 +48,18 @@ export function lineLabel(f: Pick<FindingRecord, "start_line" | "end_line">): st
   return f.start_line === f.end_line ? `${f.start_line}` : `${f.start_line}-${f.end_line}`;
 }
 
-/** Findings of the newest review of each agent. Input is newest-first (as `/pulls/:id/reviews`
+/** The newest review of each agent. Input is newest-first (as `/pulls/:id/reviews`
  *  returns it); reviews without an `agent_id` form one bucket of their own. */
-export function latestReviewFindings(reviews: ReviewRecord[]): FindingRecord[] {
+export function latestReviews(reviews: ReviewRecord[]): ReviewRecord[] {
   const seen = new Set<string | null>();
-  const out: FindingRecord[] = [];
-  for (const r of reviews) {
-    if (seen.has(r.agent_id)) continue;
+  return reviews.filter((r) => {
+    if (seen.has(r.agent_id)) return false;
     seen.add(r.agent_id);
-    out.push(...r.findings);
-  }
-  return out;
+    return true;
+  });
+}
+
+/** Findings of the newest review of each agent. */
+export function latestReviewFindings(reviews: ReviewRecord[]): FindingRecord[] {
+  return latestReviews(reviews).flatMap((r) => r.findings);
 }

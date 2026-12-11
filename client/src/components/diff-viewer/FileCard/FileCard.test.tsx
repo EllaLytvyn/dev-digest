@@ -45,14 +45,19 @@ function renderCard(props: Partial<React.ComponentProps<typeof FileCard>> = {}) 
 }
 
 describe("FileCard findings", () => {
-  it("shows the finding under its line and forwards Accept", () => {
+  it("marks the line; a click on it opens the finding below, Accept is forwarded", () => {
     const a = api();
     renderCard({ findings: a });
-    expect(screen.getByText("blocker")).toBeInTheDocument();
+    expect(screen.queryByText("Hardcoded Stripe secret key")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByText("blocker"));
     expect(screen.getByText("Hardcoded Stripe secret key")).toBeInTheDocument();
     expect(screen.getByText(/live Stripe key/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /accept/i }));
     expect(a.onAction).toHaveBeenCalledWith(FINDING, "accept");
+
+    fireEvent.click(screen.getByText("blocker"));
+    expect(screen.queryByText("Hardcoded Stripe secret key")).not.toBeInTheDocument();
   });
 
   it("shows the header dot only when hasFindings", () => {
@@ -63,15 +68,36 @@ describe("FileCard findings", () => {
     expect(screen.queryByRole("img", { name: /has review findings/i })).not.toBeInTheDocument();
   });
 
+  it("counts the file's own findings per severity in its header", () => {
+    const warning = { ...FINDING, id: "f2", severity: "WARNING" as const };
+    const other = { ...FINDING, id: "f3", file: "src/other.ts" };
+    renderCard({ hasFindings: true, findings: api({}, [warning, FINDING, { ...FINDING, id: "f4" }, other]) });
+    expect(screen.getByTitle(/2 critical/i)).toHaveTextContent("2");
+    expect(screen.getByTitle(/1 warning/i)).toHaveTextContent("1");
+    expect(screen.getByRole("img", { name: /has review findings/i })).toHaveStyle({ background: "var(--crit)" });
+  });
+
   it("lists a finding whose line is not in the patch in the outside-diff block", () => {
     renderCard({ findings: api({}, [{ ...FINDING, start_line: 999, end_line: 999 }]) });
     expect(screen.getByText("Findings outside the diff")).toBeInTheDocument();
     expect(screen.getByText("Hardcoded Stripe secret key")).toBeInTheDocument();
   });
 
-  it("hides the comment but keeps the line label when show is false", () => {
+  it("leaves the diff clean when show is false", () => {
     renderCard({ findings: api({ show: false }) });
+    expect(screen.queryByText("blocker")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^blocker: / })).not.toBeInTheDocument();
+  });
+
+  it("opens the findings of a line one by one through their icons", () => {
+    const second = { ...FINDING, id: "f2", title: "Second finding", severity: "WARNING" as const };
+    renderCard({ findings: api({}, [FINDING, second]) });
+    const toggle = screen.getByRole("button", { name: "warning: Second finding" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Second finding")).toBeInTheDocument();
     expect(screen.queryByText("Hardcoded Stripe secret key")).not.toBeInTheDocument();
-    expect(screen.getByText("blocker")).toBeInTheDocument();
   });
 });

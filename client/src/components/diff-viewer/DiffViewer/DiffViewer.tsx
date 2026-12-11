@@ -10,8 +10,8 @@ import { useTranslations } from "next-intl";
 import type { SmartDiff } from "@devdigest/shared";
 import type { PrFile } from "@/lib/types";
 import { type DiffCommentApi } from "../comments";
-import type { DiffFindingApi } from "../findings";
-import type { DiffOrder } from "../constants";
+import { topSeverity, type DiffFindingApi } from "../findings";
+import type { BulkToggle, DiffOrder } from "../constants";
 import { findingPaths, groupFiles } from "../grouping";
 import { s } from "../styles";
 import { FileCard } from "../FileCard";
@@ -41,13 +41,14 @@ export function DiffViewer({
     return <div style={s.empty}>{t("diffViewer.noChangedFiles")}</div>;
   }
 
-  const card = (f: PrFile) => (
+  const card = (f: PrFile, bulk?: BulkToggle | null) => (
     <FileCard
       key={f.path}
       file={f}
       commenting={commenting}
       findings={findings}
       hasFindings={withFindings.has(f.path)}
+      bulk={bulk}
     />
   );
 
@@ -60,13 +61,14 @@ export function DiffViewer({
             role={g.role}
             fileCount={g.files.length}
             filesWithFindings={g.filesWithFindings}
+            severity={topSeverity((findings?.findings ?? []).filter((f) => g.files.some((x) => x.path === f.file)))}
           >
-            {g.files.map(card)}
+            {(bulk) => g.files.map((f) => card(f, bulk))}
           </GroupSection>
         ))}
       </div>
     );
   }
 
-  return <div style={s.list}>{files.map(card)}</div>;
+  return <div style={s.list}>{files.map((f) => card(f))}</div>;
 }

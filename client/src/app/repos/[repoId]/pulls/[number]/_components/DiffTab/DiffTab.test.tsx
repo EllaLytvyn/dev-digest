@@ -10,12 +10,15 @@ const mutate = vi.fn();
 const hooks = vi.hoisted(() => ({
   reviews: undefined as unknown,
   smartDiff: undefined as unknown,
+  runs: [] as unknown[],
+  comments: [] as unknown[],
 }));
 
 vi.mock("@/lib/hooks/reviews", () => ({
-  usePrComments: () => ({ data: [] }),
+  usePrComments: () => ({ data: hooks.comments }),
   useCreatePrComment: () => ({ isPending: false, mutateAsync: vi.fn() }),
   usePrReviews: () => ({ data: hooks.reviews }),
+  usePrRuns: () => ({ data: hooks.runs }),
   useFindingAction: () => ({ mutate, isPending: false, variables: undefined }),
 }));
 vi.mock("@/lib/hooks/smart-diff", () => ({
@@ -27,6 +30,8 @@ import { DiffTab } from "./DiffTab";
 afterEach(() => {
   cleanup();
   mutate.mockClear();
+  hooks.runs = [];
+  hooks.comments = [];
 });
 
 const PATCH = ["@@ -8,3 +8,4 @@", " a", " b", " c", "+const KEY = 'sk_live';"].join("\n");
@@ -65,10 +70,10 @@ const FINDING: FindingRecord = {
 };
 const REVIEW = { id: "r1", agent_id: "a1", findings: [FINDING] };
 
-function renderTab() {
+function renderTab(files: PrFile[] = FILES) {
   return render(
     <NextIntlClientProvider locale="en" messages={{ prReview, shell }}>
-      <DiffTab prId="pr1" filesCount={FILES.length} files={FILES} />
+      <DiffTab prId="pr1" filesCount={files.length} files={files} />
     </NextIntlClientProvider>,
   );
 }
@@ -88,17 +93,51 @@ describe("DiffTab", () => {
     expect(names).toEqual(["README.md", "src/config.ts"]);
   });
 
-  it("shows findings by default, hides on toggle, dismisses through the mutation", () => {
+  it("marks findings by default, opens one on click, hides on toggle, dismisses through the mutation", () => {
     hooks.reviews = [REVIEW];
     hooks.smartDiff = SD;
     renderTab();
 
+    fireEvent.click(screen.getByText("blocker"));
     expect(screen.getByText("Hardcoded Stripe secret key")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
     expect(mutate).toHaveBeenCalledWith({ findingId: "f1", action: "dismiss", prId: "pr1" });
 
-    fireEvent.click(screen.getByRole("button", { name: /^Hide comments/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Hide findings (1)" }));
+    expect(screen.queryByText("blocker")).not.toBeInTheDocument();
     expect(screen.queryByText("Hardcoded Stripe secret key")).not.toBeInTheDocument();
+  });
+
+  it("shows totals and the tokens of the reviews on screen, not of older ones", () => {
+    hooks.reviews = [
+      { ...REVIEW, run_id: "new" },
+      { ...REVIEW, id: "r0", run_id: "old" },
+    ];
+    hooks.runs = [
+      { run_id: "new", tokens_in: 100, tokens_out: 20 },
+      { run_id: "old", tokens_in: 9000, tokens_out: 1 },
+    ];
+    hooks.smartDiff = SD;
+    renderTab();
+    expect(screen.getByText("0 new tokens")).toBeInTheDocument();
+    expect(screen.getByText(/built on 120 from last review/)).toBeInTheDocument();
+    expect(screen.getByText("+2")).toBeInTheDocument();
+    expect(screen.queryByText(/This PR is large/)).not.toBeInTheDocument();
+  });
+
+  it("warns about a large PR", () => {
+    hooks.reviews = [];
+    hooks.smartDiff = SD;
+    renderTab([{ ...pf("src/config.ts"), additions: 900, deletions: 100 }]);
+    expect(screen.getByText("This PR is large (1000 changed lines)")).toBeInTheDocument();
+  });
+
+  it("without findings the toggle is about GitHub comments", () => {
+    hooks.reviews = [];
+    hooks.smartDiff = SD;
+    hooks.comments = [{ id: 1, path: "src/config.ts", line: 11, side: "RIGHT", body: "hi", user: "u", created_at: "" }];
+    renderTab();
+    expect(screen.getByRole("button", { name: "Show comments (1)" })).toBeInTheDocument();
   });
 
   it("tells the user when no review has run yet", () => {

@@ -1,12 +1,13 @@
-/* FileCard — one collapsible file in the diff: header (path, +/- stat, comment
-   count) and, when open, its parsed lines plus any outdated comments. */
+/* FileCard — one collapsible file in the diff: header (path, findings per severity,
+   comment count, +/- stat) and, when open, its parsed lines plus any outdated comments. */
 "use client";
 
 import React from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@devdigest/ui";
+import { SeverityCounts } from "@/components/findings-summary";
 import type { PrFile } from "@/lib/types";
-import { AUTO_EXPAND_MAX_LINES } from "../constants";
+import { AUTO_EXPAND_MAX_LINES, type BulkToggle } from "../constants";
 import { parsePatch, type Line } from "../helpers";
 import {
   buildThreads,
@@ -15,7 +16,7 @@ import {
   type CommentThread,
   type DiffCommentApi,
 } from "../comments";
-import { findingKey, partitionFindings, type DiffFindingApi } from "../findings";
+import { findingKey, partitionFindings, topSeverity, type DiffFindingApi } from "../findings";
 import type { FindingRecord } from "@devdigest/shared";
 import { s, chevronFor } from "../styles";
 import { CodeLine } from "../CodeLine";
@@ -47,17 +48,24 @@ export function FileCard({
   commenting,
   findings,
   hasFindings,
+  bulk,
 }: {
   file: PrFile;
   commenting?: DiffCommentApi;
   findings?: DiffFindingApi;
   hasFindings?: boolean;
+  bulk?: BulkToggle | null;
 }) {
   const t = useTranslations("shell");
   const tp = useTranslations("prReview");
   const [open, setOpen] = React.useState(
-    (file.additions ?? 0) + (file.deletions ?? 0) <= AUTO_EXPAND_MAX_LINES
+    bulk?.open ?? (file.additions ?? 0) + (file.deletions ?? 0) <= AUTO_EXPAND_MAX_LINES
   );
+  const [bulkVersion, setBulkVersion] = React.useState(bulk?.version);
+  if (bulk && bulk.version !== bulkVersion) {
+    setBulkVersion(bulk.version);
+    setOpen(bulk.open);
+  }
   const lines = React.useMemo(() => parsePatch(file.patch), [file.patch]);
 
   // Group this file's comments into threads, then split into ones we can anchor
@@ -76,9 +84,13 @@ export function FileCard({
   }, [comments, file.path, renderedKeys]);
 
   const allFindings = findings?.findings ?? NO_FINDINGS;
+  const fileFindings = React.useMemo(
+    () => allFindings.filter((f) => f.file === file.path),
+    [allFindings, file.path],
+  );
   const { matched: matchedFindings, outside } = React.useMemo(
-    () => partitionFindings(allFindings.filter((f) => f.file === file.path), renderedKeys),
-    [allFindings, file.path, renderedKeys],
+    () => partitionFindings(fileFindings, renderedKeys),
+    [fileFindings, renderedKeys],
   );
 
   const commentCount = commenting
@@ -93,17 +105,18 @@ export function FileCard({
         <span className="mono" style={s.filePath}>
           {file.path}
         </span>
-        <span className="mono tnum" style={s.fileStat}>
-          <span style={s.addText}>+{file.additions}</span>{" "}
-          <span style={s.delText}>−{file.deletions}</span>
-        </span>
         {hasFindings && (
           <span
             role="img"
             aria-label={tp("smartDiff.fileHasFindings")}
             title={tp("smartDiff.fileHasFindings")}
-            style={s.findingDot}
+            style={s.findingDot(topSeverity(fileFindings))}
           />
+        )}
+        {fileFindings.length > 0 && (
+          <span style={s.fileFindings}>
+            <SeverityCounts findings={fileFindings} />
+          </span>
         )}
         {commentCount > 0 && (
           <span
@@ -113,6 +126,10 @@ export function FileCard({
             {commentCount}
           </span>
         )}
+        <span className="mono tnum" style={s.fileStat}>
+          <span style={s.addText}>+{file.additions}</span>{" "}
+          <span style={s.delText}>−{file.deletions}</span>
+        </span>
       </div>
       {open && (
         <div style={s.fileBody}>

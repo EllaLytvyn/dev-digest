@@ -50,6 +50,12 @@ Use `fireEvent` from `@testing-library/react` in client tests (or add `user-even
 ### 2026-12-08 · Full `pnpm test` under heavy load fails unrelated suites
 Rerun a failing file in isolation (`pnpm exec vitest run <path>`) before blaming your change — at load avg ~60 the suite hits "Test timed out in 5000ms" / `findByRole` misses in SkillsList, VersionsTab, ConventionsView, Agent editor. Evidence: `SkillsList.test.tsx` failed in the full run, passed alone in 0.4s.
 
+### 2026-12-11 · An undefined CSS variable fails silently
+Take colours from `src/vendor/ui/styles.css` (`--bg-primary`, `--text-primary`; there is no `--bg` or `--text`) and look at sticky elements in a real browser — an unknown `var()` just drops the declaration, so the role header was transparent with all tests green. Evidence: `GroupSection/styles.ts` (`header`).
+
+### 2026-12-11 · Button `active` works only with kind="tertiary"
+Use `kind="tertiary"` for toggles and segmented controls — `ghost` ignores `active`, so both options look the same. Evidence: `src/vendor/ui/primitives/Button.tsx` (`kinds`).
+
 ## Recurring Errors & Fixes
 <!-- error → cause → fix -->
 
@@ -61,6 +67,12 @@ Put `pointerEvents: "none"` on an icon that a click unmounts inside a `<label>`-
 
 ### 2026-12-08 · "MISSING_MESSAGE: Could not resolve 'prReview'" in diff-viewer tests
 Pass `prReview` (from `messages/en/prReview.json`) in `NextIntlClientProvider` messages for any test that renders `DiffViewer`/`FileCard`/`CodeLine` — they now call `useTranslations("prReview")`; the test still passes but stderr fills with IntlError. Evidence: `client/src/test/smoke.test.tsx:38` (`messages={{ shell, prReview }}`).
+
+### 2026-12-11 · Sticky element hidden under the PR header
+Offset it with `top: "var(--pr-header-h, 0px)"` instead of `top: 0` — `PrDetailHeader` is sticky with z-index 5 and covers anything pinned to the top of the PR page; it publishes its height in that variable. Evidence: `PrDetailHeader.tsx` (`ResizeObserver`), `GroupSection/styles.ts`.
+
+### 2026-12-11 — MonoLink without `href` is a `<button>`
+Do not put `MonoLink` inside a clickable `<button>` header: without `href` it renders its own `<button>`, React reports invalid nesting (Next dev shows "N Issues"), and vitest still passes because it is only a console error. Use a `<span className="mono">` there. Evidence: `src/vendor/ui/primitives/MonoLink.tsx:43`, `src/components/diff-viewer/FindingComment/FindingComment.tsx` (`fs.location`).
 
 ## Session Notes
 <!-- ### YYYY-MM-DD — 2–3 sentence summary -->

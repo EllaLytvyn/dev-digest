@@ -2,13 +2,15 @@
 
 import React from "react";
 import { useTranslations } from "next-intl";
-import { SectionLabel, Button } from "@devdigest/ui";
+import { SectionLabel, Button, Icon } from "@devdigest/ui";
 import { DiffViewer, type DiffCommentApi, type DiffFindingApi, type DiffOrder } from "@/components/diff-viewer";
-import { usePrComments, useCreatePrComment, usePrReviews, useFindingAction } from "@/lib/hooks/reviews";
+import { usePrComments, useCreatePrComment, usePrReviews, usePrRuns, useFindingAction } from "@/lib/hooks/reviews";
 import { usePrSmartDiff } from "@/lib/hooks/smart-diff";
-import { latestReviewFindings } from "@/lib/findings";
+import { latestReviewFindings, latestReviews } from "@/lib/findings";
 import { notify } from "@/lib/toast";
 import type { PrFile } from "@devdigest/shared";
+import { LARGE_PR_LINES } from "./constants";
+import { s } from "./styles";
 
 interface DiffTabProps {
   prId: string | null;
@@ -23,6 +25,7 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
   const { data: comments } = usePrComments(prId);
   const { data: smartDiff } = usePrSmartDiff(prId);
   const { data: reviews } = usePrReviews(prId);
+  const { data: runs } = usePrRuns(prId);
   const create = useCreatePrComment(prId);
   const findingAction = useFindingAction();
   const [order, setOrder] = React.useState<DiffOrder>("smart");
@@ -31,7 +34,15 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
 
   const latestFindings = latestReviewFindings(reviews ?? []);
   const showComments = override ?? latestFindings.length > 0;
-  const commentCount = (comments?.length ?? 0) + latestFindings.length;
+  const commentCount = comments?.length ?? 0;
+  const hasFindings = latestFindings.length > 0;
+  const additions = files.reduce((n, f) => n + f.additions, 0);
+  const deletions = files.reduce((n, f) => n + f.deletions, 0);
+  // Tokens already spent on the reviews whose findings are shown; grouping itself calls no model.
+  const shownRunIds = new Set(latestReviews(reviews ?? []).map((r) => r.run_id));
+  const reviewTokens = (runs ?? [])
+    .filter((r) => shownRunIds.has(r.run_id))
+    .reduce((n, r) => n + (r.tokens_in ?? 0) + (r.tokens_out ?? 0), 0);
   const reviewNotRun = reviews !== undefined && reviews.length === 0;
 
   const commenting: DiffCommentApi = {
@@ -63,23 +74,26 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
       <SectionLabel
         icon="Code"
         right={
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <div role="group" aria-label={t("smartDiff.orderLabel")} style={{ display: "flex", gap: 4 }}>
-              <Button kind="ghost" size="sm" active={order === "smart"} aria-pressed={order === "smart"} onClick={() => setOrder("smart")}>
+          <div style={s.actions}>
+            <div role="group" aria-label={t("smartDiff.orderLabel")} style={s.orderToggle}>
+              <Button kind={order === "smart" ? "primary" : "ghost"} size="sm" aria-pressed={order === "smart"} onClick={() => setOrder("smart")}>
                 {t("smartDiff.smartOrder")}
               </Button>
-              <Button kind="ghost" size="sm" active={order === "original"} aria-pressed={order === "original"} onClick={() => setOrder("original")}>
+              <Button kind={order === "original" ? "primary" : "ghost"} size="sm" aria-pressed={order === "original"} onClick={() => setOrder("original")}>
                 {t("smartDiff.originalOrder")}
               </Button>
             </div>
-            {commentCount > 0 && (
+            {(hasFindings || commentCount > 0) && (
               <Button
                 kind="ghost"
                 size="sm"
                 icon={showComments ? "EyeOff" : "Eye"}
+                title={hasFindings && commentCount > 0 ? t("smartDiff.withComments", { count: commentCount }) : undefined}
                 onClick={() => setOverride(!showComments)}
               >
-                {t(showComments ? "smartDiff.hideComments" : "smartDiff.showComments", { count: commentCount })}
+                {hasFindings
+                  ? t(showComments ? "smartDiff.hideFindings" : "smartDiff.showFindings", { count: latestFindings.length })
+                  : t(showComments ? "smartDiff.hideComments" : "smartDiff.showComments", { count: commentCount })}
               </Button>
             )}
           </div>
@@ -87,7 +101,25 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
       >
         Files changed · {filesCount} files
       </SectionLabel>
-      {reviewNotRun && <p>{t("smartDiff.reviewNotRun")}</p>}
+      <div style={s.totals}>
+        <span>{t("smartDiff.filesCount", { count: files.length })}</span>
+        <span style={s.muted}>·</span>
+        <span className="mono tnum">
+          <span style={s.added}>+{additions}</span> <span style={s.deleted}>−{deletions}</span>
+        </span>
+      </div>
+      <div style={s.tokens}>
+        <Icon.Zap size={13} style={s.tokensIcon} />
+        <span>{t("smartDiff.noNewTokens")}</span>
+        {reviewTokens > 0 && <span>· {t("smartDiff.builtOn", { tokens: String(reviewTokens) })}</span>}
+        {reviewNotRun && <span>· {t("smartDiff.reviewNotRun")}</span>}
+      </div>
+      {additions + deletions >= LARGE_PR_LINES && (
+        <div role="note" style={s.largeBanner}>
+          <Icon.AlertTriangle size={13} />
+          {t("smartDiff.largeTitle", { lines: String(additions + deletions) })}
+        </div>
+      )}
       <DiffViewer
         files={files}
         commenting={commenting}

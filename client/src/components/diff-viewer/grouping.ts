@@ -19,7 +19,7 @@ export function findingPaths(smartDiff: SmartDiff | null | undefined): Set<strin
   return out;
 }
 
-/** Group `files` by role in ROLE_ORDER; empty groups are dropped, unknown files fall into `core`. */
+/** Group `files` by role in ROLE_ORDER. All five groups are returned, empty ones too; unknown files fall into `core`. */
 export function groupFiles(smartDiff: SmartDiff, files: PrFile[]): FileGroup[] {
   const roleByPath = new Map<string, SmartDiffRole>();
   for (const g of smartDiff.groups) for (const f of g.files) roleByPath.set(f.path, g.role);
@@ -28,15 +28,8 @@ export function groupFiles(smartDiff: SmartDiff, files: PrFile[]): FileGroup[] {
   const buckets = new Map<SmartDiffRole, PrFile[]>(ROLE_ORDER.map((r) => [r, []]));
   for (const file of files) buckets.get(roleByPath.get(file.path) ?? "core")?.push(file);
 
-  const groups: FileGroup[] = [];
-  for (const role of ROLE_ORDER) {
+  return ROLE_ORDER.map((role) => {
     const list = buckets.get(role) ?? [];
-    if (list.length === 0) continue;
-    groups.push({
-      role,
-      files: list,
-      filesWithFindings: list.filter((f) => withFindings.has(f.path)).length,
-    });
-  }
-  return groups;
+    return { role, files: list, filesWithFindings: list.filter((f) => withFindings.has(f.path)).length };
+  });
 }

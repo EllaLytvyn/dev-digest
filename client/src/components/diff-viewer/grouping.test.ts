@@ -24,8 +24,14 @@ describe("groupFiles", () => {
   const files = ["README.md", "src/b.ts", "src/a.ts", "src/a.test.ts", "lost.txt"].map(pf);
   const groups = groupFiles(SD, files);
 
-  it("orders groups core, tests, wiring, docs, boilerplate and drops empty ones", () => {
-    expect(groups.map((g) => g.role)).toEqual(["core", "tests", "docs"]);
+  it("returns all five groups in display order, empty ones too", () => {
+    expect(groups.map((g) => [g.role, g.files.length])).toEqual([
+      ["core", 3],
+      ["tests", 1],
+      ["wiring", 0],
+      ["docs", 1],
+      ["boilerplate", 0],
+    ]);
   });
 
   it("keeps input order within a group and puts files missing from smart-diff into core", () => {

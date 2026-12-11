@@ -4,11 +4,12 @@
 
 import React from "react";
 import { useTranslations } from "next-intl";
+import { Icon, SEV } from "@devdigest/ui";
 import type { FindingRecord } from "@devdigest/shared";
 import { commentTargetFor, type CommentThread, type DiffCommentApi, cs } from "../comments";
 import { type Line } from "../helpers";
 import { topSeverity, type DiffFindingApi } from "../findings";
-import { s, lineRowFor, lineSignFor, findingStripeFor, findingLabelFor } from "../styles";
+import { s, lineRowFor, lineSignFor, findingLineFor, findingLabelFor, findingToggleFor } from "../styles";
 import { FindingComment } from "../FindingComment";
 import { CommentThreadView } from "../CommentThreadView";
 import { InlineComposer } from "../InlineComposer";
@@ -31,6 +32,8 @@ export function CodeLine({
   const t = useTranslations("prReview");
   const [hover, setHover] = React.useState(false);
   const [composing, setComposing] = React.useState(false);
+  // Finding cards start closed: the line is marked, a click on it (or on one icon) opens them below.
+  const [openIds, setOpenIds] = React.useState<string[]>([]);
 
   if (ln.kind === "hunk") {
     return (
@@ -43,7 +46,15 @@ export function CodeLine({
   const sign = ln.kind === "add" ? "+" : ln.kind === "del" ? "−" : "";
   const target = commenting?.canComment ? commentTargetFor(ln) : null;
   const showAdd = hover && !!target && !composing;
-  const top = findings.length > 0 ? topSeverity(findings) : null;
+  const marked = findingApi?.show ? findings : [];
+  const top = marked.length > 0 ? topSeverity(marked) : null;
+  const opened = marked.filter((f) => openIds.includes(f.id));
+  const toggleAll = () => {
+    if (window.getSelection()?.toString()) return; // the user is selecting code, not clicking
+    setOpenIds(opened.length > 0 ? [] : marked.map((f) => f.id));
+  };
+  const toggleOne = (id: string) =>
+    setOpenIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
 
   return (
     <div
@@ -51,14 +62,20 @@ export function CodeLine({
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >
-      <div style={top ? { ...lineRowFor(ln.kind), ...findingStripeFor(top) } : lineRowFor(ln.kind)}>
+      <div
+        style={top ? { ...lineRowFor(ln.kind), ...findingLineFor(top) } : lineRowFor(ln.kind)}
+        onClick={top ? toggleAll : undefined}
+      >
         <span className="mono tnum" style={{ ...s.lineNo, position: "relative" }}>
           {showAdd && target && (
             <button
               type="button"
               title="Add a comment on this line"
               aria-label="Add a comment on this line"
-              onClick={() => setComposing(true)}
+              onClick={(e) => {
+                e.stopPropagation();
+                setComposing(true);
+              }}
               style={cs.addBtn}
             >
               +
@@ -74,14 +91,37 @@ export function CodeLine({
         </span>
         {top && (
           <span style={findingLabelFor(top)}>
-            {t(`smartDiff.lineLabel.${top as "CRITICAL" | "WARNING" | "SUGGESTION"}`)}
+            {t(`smartDiff.lineLabel.${top}`)}
+          </span>
+        )}
+        {top && (
+          <span style={s.findingToggles}>
+            {marked.map((f) => {
+              const isOpen = openIds.includes(f.id);
+              const SevIcon = Icon[SEV[f.severity].icon];
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  aria-expanded={isOpen}
+                  aria-label={`${t(`smartDiff.lineLabel.${f.severity}`)}: ${f.title}`}
+                  title={f.title}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleOne(f.id);
+                  }}
+                  style={findingToggleFor(f.severity, isOpen)}
+                >
+                  <SevIcon size={12} />
+                </button>
+              );
+            })}
           </span>
         )}
       </div>
 
       {findingApi &&
-        findingApi.show &&
-        findings.map((f) => <FindingComment key={f.id} f={f} api={findingApi} />)}
+        opened.map((f) => <FindingComment key={f.id} f={f} api={findingApi} />)}
 
       {commenting &&
         commenting.showComments &&

@@ -1,12 +1,22 @@
 /* FindingComment — a review finding rendered under its diff line (simplified
-   FindingCard: severity, title, rationale, suggested fix, Accept/Dismiss).
+   FindingCard: severity, title, category, location, confidence, rationale, suggested fix, Accept/Dismiss).
    rationale/suggestion are untrusted LLM output → rendered only via Markdown. */
 "use client";
 
 import React from "react";
 import { useTranslations } from "next-intl";
-import { Icon, SeverityBadge, Button, Markdown, type Severity } from "@devdigest/ui";
+import {
+  Icon,
+  SeverityBadge,
+  CategoryTag,
+  ConfidenceNum,
+  Button,
+  Markdown,
+  type Category,
+  type Severity,
+} from "@devdigest/ui";
 import type { FindingRecord } from "@devdigest/shared";
+import { lineLabel } from "@/lib/findings";
 import type { DiffFindingApi } from "../findings";
 import { findingCommentStyles as fs, findingBorderFor } from "../styles";
 
@@ -26,11 +36,22 @@ export function FindingComment({ f, api }: { f: FindingRecord; api: DiffFindingA
         onClick={() => setExpanded((e) => !e)}
         style={fs.header}
       >
-        <SeverityBadge severity={f.severity as Severity} />
-        <span style={fs.title(dismissed)}>{f.title}</span>
-        {accepted && <span style={fs.tag}>{t("finding.accepted")}</span>}
-        {dismissed && <span style={fs.tag}>{t("finding.dismissed")}</span>}
-        <Icon.ChevronDown size={14} style={fs.chevron(expanded)} />
+        <SeverityBadge severity={f.severity as Severity} compact />
+        <span style={fs.headerMain}>
+          <span style={fs.titleRow}>
+            <span style={fs.title(dismissed)}>{f.title}</span>
+            <CategoryTag category={f.category as Category} />
+            {accepted && <span style={fs.tag}>{t("finding.accepted")}</span>}
+            {dismissed && <span style={fs.tag}>{t("finding.dismissed")}</span>}
+          </span>
+          <span style={fs.metaRow}>
+            <span className="mono" style={fs.location}>
+              {f.file}:{lineLabel(f)}
+            </span>
+            <ConfidenceNum value={f.confidence} />
+          </span>
+        </span>
+        <Icon.ChevronDown size={16} style={fs.chevron(expanded)} />
       </button>
       {expanded && (
         <div style={fs.body}>
