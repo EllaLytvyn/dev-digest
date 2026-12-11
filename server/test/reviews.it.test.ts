@@ -440,4 +440,80 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
     expect(body.runs.length).toBeGreaterThanOrEqual(2);
     await app.close();
   });
+
+  // Prompt-assembly records reach the run's Live Log (RunBus buffer → SSE) as
+  // metadata only. runBus retains the buffer for minutes after completion, so it
+  // is read right after waitForPrRuns.
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const promptEvents = (app: Awaited<ReturnType<typeof appWith>>, runId: string) =>
+    app.container.runBus
+      .buffer(runId)
+      .map((e) => e.data as Record<string, unknown> | undefined)
+      .filter((d): d is Record<string, unknown> => d?.event === 'prompt_assembly');
+
+  it('prompt assembly is logged without content', async () => {
+    const app = await appWith(REVIEW_FIXTURE);
+    const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+    const agent = (
+      await app.inject({
+        method: 'POST',
+        url: '/agents',
+        payload: { name: 'PromptLog', provider: 'openai', model: 'gpt-4.1', system_prompt: 'sec' },
+      })
+    ).json();
+    const body = (
+      await app.inject({ method: 'POST', url: `/pulls/${pr.id}/review`, payload: { agentId: agent.id } })
+    ).json();
+    await waitForPrRuns(pg.handle.db, pr.id, { expected: 1 });
+
+    const runId = body.runs[0].run_id;
+    const events = promptEvents(app, runId).filter((d) => d.component === 'review');
+    expect(events).toHaveLength(1);
+    const data = events[0]!;
+    expect(data.runId).toBe(runId);
+    expect(String(data.correlationId)).toMatch(UUID);
+    expect(data.model).toBe('gpt-4.1');
+    const names = (data.sections as { name: string }[]).map((s) => s.name);
+    expect(names).toContain('system');
+    expect(names).toContain('diff');
+    // no content, no verbose-only fields (verbose is off in the test env)
+    const json = JSON.stringify(data);
+    expect(json).not.toContain('sk_live_xxx');
+    expect(json).not.toContain('stripeKey');
+    expect(json).not.toContain('Closes #471');
+    expect(json).not.toContain('fingerprint');
+    await app.close();
+  });
+
+  it('one correlation id per click', async () => {
+    // `all: true` = one click fanning out to every enabled (seeded) agent, which may use
+    // either provider — mock both so every run reaches the LLM and logs its prompt.
+    const app = await buildApp({
+      config: config(),
+      db: pg.handle.db,
+      overrides: {
+        embedder: new MockEmbedder(),
+        git: new MockGitClient({ diff: DIFF }),
+        llm: {
+          openai: new MockLLMProvider('openai', { structured: REVIEW_FIXTURE }),
+          anthropic: new MockLLMProvider('anthropic', { structured: REVIEW_FIXTURE }),
+          openrouter: new MockLLMProvider('openrouter', { structured: REVIEW_FIXTURE }),
+        },
+      },
+    });
+    const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+    const res = (
+      await app.inject({ method: 'POST', url: `/pulls/${pr.id}/review`, payload: { all: true } })
+    ).json();
+    const runIds: string[] = res.runs.map((r: { run_id: string }) => r.run_id);
+    expect(runIds.length).toBeGreaterThanOrEqual(2);
+    // No `expected`: the PR may carry terminal runs from earlier cases; wait for ALL rows to settle.
+    await waitForPrRuns(pg.handle.db, pr.id);
+
+    const events = runIds.flatMap((id) => promptEvents(app, id).filter((d) => d.component === 'review'));
+    expect(events.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(events.map((d) => d.correlationId)).size).toBe(1);
+    expect(new Set(events.map((d) => d.runId)).size).toBe(events.length);
+    await app.close();
+  });
 });

@@ -107,6 +107,12 @@ Return early when every optional field of a patch is absent — `.set({})` throw
 ### 2026-12-03 · A decorated prompt label may come back inside the model's answer
 Label sampled files with the bare path, and clean paths before lookup (`cleanPath`) — with `source="file:<path>"` one scan had 7 candidates dropped for missing evidence and none kept; after removing `file:` three scans dropped 0 (the raw answer of the bad run was not saved, so the cause is inferred). Evidence: `src/modules/conventions/helpers.ts` (`cleanPath`), `service.ts` (`askModel`).
 
+### 2026-12-08 · A skipped *.it.test.ts is not a pass — check Docker latency
+Treat "N skipped" from an `*.it.test.ts` run as unverified and rerun it once `time docker info` answers in under 5s — `dockerAvailable()` gives up after 5s, so on a loaded machine (load avg ~60, `docker info` ≈ 42s) integration tests silently skip with exit 0. Evidence: `server/test/helpers/pg.ts:27` (`dockerAvailable`, `execSync('docker info', { timeout: 5000 })`); `test/smart-diff.it.test.ts` skipped under load, 2 passed once `docker info` took ~1s.
+
+### 2026-12-08 · implementer-guard denies depcruise when the command has `2>&1`
+Run the plan's `depcruise … --config .dependency-cruiser.cjs` without any redirect or pipe-to-file inside an implementer (or let the orchestrator run it) — the guard treats any `>` (incl. `2>&1`) as a shell write and denies every command that also mentions `.dependency-cruiser`. Evidence: `.claude/agents/hooks/implementer-guard.mjs:85-88` (`writes` && `touchesProtected` → "shell write into a protected path").
+
 ## Recurring Errors & Fixes
 <!-- error → cause → fix -->
 
@@ -139,6 +145,9 @@ Built the `skills` module (CRUD, body versions, 30-day stats, .md/.zip import sa
 
 ### 2026-12-03 — Conventions Extractor
 Built the `conventions` module (code picks files, one model call, code verifies evidence, accepted rules become a skill; migration `0014`) and tried it on `burnjohn/quick-blog`. Spec: `server/specs/M2-conventions.md`; experiment with API Contract Reviewer: `docs/labs/m2-conventions/PR.md`.
+
+### 2026-12-08 — Smart Diff
+Added `server/src/modules/smart-diff/` (pure `classifyFile` + first-match-wins rules in `constants.ts`, `GET /pulls/:id/smart-diff`, no LLM) and extended `SmartDiffRole` to five roles in both shared copies. Built via planner → 8 implementer tasks → plan-verifier ∥ architecture-reviewer (CLEAN) → doc-writer (`server/docs/smart-diff.md`).
 
 ## Open Questions
 <!-- unresolved items, conflicting entries to review -->

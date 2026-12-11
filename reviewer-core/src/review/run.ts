@@ -8,6 +8,7 @@ import type {
 } from '@devdigest/shared';
 import { Review as ReviewSchema } from '@devdigest/shared';
 import { assemblePrompt } from '../prompt.js';
+import { capItems, estimateTokens, type PromptAssemblyReport } from '../prompt-report.js';
 import { groundFindings, groundingSummary } from '../grounding.js';
 import { reduceReviews, scoreFromFindings, sliceDiff } from './reduce.js';
 
@@ -64,6 +65,11 @@ export interface ReviewInput {
    */
   callers?: string;
   /**
+   * Optional derived PR intent. Untrusted; rendered before the diff section.
+   * Empty/undefined → section omitted.
+   */
+  intent?: string;
+  /**
    * Optional repo skeleton / map (T3). Untrusted; rendered before the project
    * context section. Empty/undefined → section omitted.
    */
@@ -90,6 +96,12 @@ export interface ReviewInput {
    * type, e.g. the server's RunCancelledError); the engine stays agnostic.
    */
   checkCancelled?: () => void;
+  /**
+   * Observer called before every LLM call with METADATA about the assembled prompt
+   * (section sizes, trust, model — never content). The caller decides what to log;
+   * a throwing observer never fails the review.
+   */
+  onPromptAssembled?: (report: PromptAssemblyReport) => void;
 }
 
 export interface ReviewOutcome {
@@ -133,6 +145,7 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
     memory: input.memory,
     specs: input.specs,
     callers: input.callers,
+    intent: input.intent,
     repoMap: input.repoMap,
     prDescription: input.prDescription,
     task: input.task,
@@ -171,6 +184,36 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
     );
     const a = assemblePrompt({ ...promptParts, diff: chunk.diffText });
     if (mode === 'single-pass') assembly = a.assembly;
+    if (input.onPromptAssembled) {
+      // Computed only when someone observes. Diff items = file paths + sizes (no text);
+      // single-pass covers every file, map-reduce just the current chunk's file.
+      try {
+        const diffItems =
+          mode === 'map-reduce'
+            ? [{ label: chunk.label, chars: chunk.diffText.length }]
+            : input.diff.files.map((f) => ({
+                label: f.path,
+                chars: sliceDiff(input.diff, f.path).length,
+              }));
+        const sections = a.sections.map((sec) =>
+          sec.name === 'diff'
+            ? { ...sec, itemCount: diffItems.length, ...capItems(diffItems) }
+            : sec,
+        );
+        const totalChars = sections.reduce((n, sec) => n + sec.chars, 0);
+        input.onPromptAssembled({
+          model: input.model,
+          mode,
+          chunk: { index: partials.length, count: chunks.length, label: chunk.label },
+          sections,
+          totalChars,
+          approxTokens: estimateTokens(totalChars),
+          tokenEstimate: 'chars/4',
+        });
+      } catch {
+        // Logging must never fail the review: swallow observer errors.
+      }
+    }
     const res = await input.llm.completeStructured<Review>({
       model: input.model,
       schema: ReviewSchema,

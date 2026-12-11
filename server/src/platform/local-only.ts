@@ -38,6 +38,42 @@ export function isAllowedHost(hostHeader: string | undefined, allowedHosts: read
   return host !== null && allowedHosts.includes(host);
 }
 
+/** Hostnames that can only be reached from this machine. */
+const LOOPBACK_HOSTS: readonly string[] = ['127.0.0.1', '::1', 'localhost'];
+
+/**
+ * Gate for verbose prompt logging (`PROMPT_LOG_VERBOSE=true`).
+ *
+ * Returns `null` when verbose logging is allowed, otherwise a human-readable
+ * reason it was refused. Verbose mode adds per-item file paths, sizes and short
+ * fingerprints to the log record (never prompt content), which is fine on a
+ * developer's own machine but not on a shared deployment.
+ *
+ * ALL three conditions must hold, because the API has no authentication:
+ *  - `NODE_ENV === 'development'` — production and test never emit verbose logs;
+ *  - `API_HOST` is loopback — a wider bind means other machines reach the API
+ *    (and its SSE stream, which mirrors log records) and see someone else's data;
+ *  - `API_ALLOWED_HOSTS` is empty — extra allowed hostnames mean a proxy or
+ *    tunnel is exposing the API beyond loopback even if the bind is local.
+ *
+ * Fail-closed: any doubt yields a refusal; the caller falls back to basic logging.
+ * `extraAllowedHosts` must be the user-supplied list only, not the built-in
+ * loopback defaults.
+ */
+export function promptLogVerboseRefusal(args: {
+  nodeEnv: string;
+  apiHost: string;
+  extraAllowedHosts: readonly string[];
+}): string | null {
+  if (args.nodeEnv !== 'development') return 'NODE_ENV is not development';
+  // `API_HOST` is a bare bind address (no port), not a `Host` header: do not run
+  // it through hostnameOf(), which would split a bare `::1` on its colons.
+  const host = args.apiHost.trim().toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  if (!LOOPBACK_HOSTS.includes(host)) return 'API_HOST is not loopback';
+  if (args.extraAllowedHosts.length > 0) return 'API_ALLOWED_HOSTS is set';
+  return null;
+}
+
 /** True when there is no Origin (non-browser client) or it is one of ours. */
 export function isAllowedOrigin(origin: string | undefined, allowedOrigins: readonly string[]): boolean {
   if (origin === undefined) return true;

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/platform/config.js';
-import { hostnameOf, isAllowedHost, isAllowedOrigin } from '../src/platform/local-only.js';
+import { hostnameOf, isAllowedHost, isAllowedOrigin, promptLogVerboseRefusal } from '../src/platform/local-only.js';
 
 /** S2 (security hardening) — loopback bind + Host/Origin guard. */
 
@@ -49,6 +49,62 @@ describe('config', () => {
     const custom = loadConfig({ ...base, API_HOST: '0.0.0.0', API_ALLOWED_HOSTS: 'devbox.local, 10.0.0.5' });
     expect(custom.apiHost).toBe('0.0.0.0');
     expect(custom.allowedHosts).toEqual(expect.arrayContaining(['devbox.local', '10.0.0.5']));
+  });
+});
+
+describe('verbose prompt logging is local-only', () => {
+  it.each([
+    ['development', '127.0.0.1', [], true],
+    ['development', '::1', [], true],
+    ['production', '127.0.0.1', [], false],
+    ['test', '127.0.0.1', [], false],
+    ['development', '0.0.0.0', [], false],
+    ['development', '127.0.0.1', ['devbox.local'], false],
+  ])('promptLogVerboseRefusal(%s, %s, %j) allowed=%s', (nodeEnv, apiHost, extraAllowedHosts, allowed) => {
+    const refusal = promptLogVerboseRefusal({ nodeEnv, apiHost, extraAllowedHosts });
+    if (allowed) expect(refusal).toBeNull();
+    else expect(refusal).toEqual(expect.any(String));
+  });
+
+  const env = (extra: Record<string, string>) => {
+    const base = { ...process.env } as NodeJS.ProcessEnv;
+    delete base.API_HOST;
+    delete base.API_ALLOWED_HOSTS;
+    return { ...base, ...extra } as NodeJS.ProcessEnv;
+  };
+
+  it('loadConfig forces verbose off outside local development and keeps the reason', () => {
+    const prod = loadConfig(env({ PROMPT_LOG_VERBOSE: 'true', NODE_ENV: 'production' }));
+    expect(prod.promptLog.verbose).toBe(false);
+    expect(prod.promptLog.refused).toBeTruthy();
+
+    const dev = loadConfig(env({ PROMPT_LOG_VERBOSE: 'true', NODE_ENV: 'development' }));
+    expect(dev.promptLog).toEqual({ verbose: true, refused: null });
+
+    const empty = loadConfig(env({ PROMPT_LOG_VERBOSE: '', NODE_ENV: 'development' }));
+    expect(empty.promptLog).toEqual({ verbose: false, refused: null });
+  });
+});
+
+describe('request ids (app.inject)', () => {
+  it('are unique UUIDs and cannot be supplied by the client', async () => {
+    const config = loadConfig({ ...process.env, NODE_ENV: 'test' } as NodeJS.ProcessEnv);
+    const app = await buildApp({ config });
+    const ids: string[] = [];
+    app.addHook('onResponse', async (req) => {
+      ids.push(req.id);
+    });
+    try {
+      const headers = { host: 'localhost:3001', 'request-id': 'evil', 'x-request-id': 'evil' };
+      await app.inject({ method: 'GET', url: '/health', headers });
+      await app.inject({ method: 'GET', url: '/health', headers });
+    } finally {
+      await app.close();
+    }
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+    expect(ids).toHaveLength(2);
+    expect(ids[0]).not.toBe(ids[1]);
+    for (const id of ids) expect(id).toMatch(uuid);
   });
 });
 

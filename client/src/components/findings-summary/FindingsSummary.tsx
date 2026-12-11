@@ -33,8 +33,6 @@ export function FindingsSummary({
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const popoverRef = React.useRef<HTMLDivElement>(null);
   const [pos, setPos] = React.useState<Pos | null>(null);
-  const counts = countBySeverity(findings);
-  const levels = FILTER_SEVERITIES.filter((sev) => counts[sev] > 0);
   const heading = t("timeline.findingsInRun", { count: findings.length });
 
   const show = () => {
@@ -82,9 +80,7 @@ export function FindingsSummary({
         onClick={onSelect}
         style={s.trigger}
       >
-        {levels.map((sev) => (
-          <SeverityCount key={sev} sev={sev} count={counts[sev]} />
-        ))}
+        <SeverityCounts findings={findings} />
       </button>
 
       {pos &&
@@ -110,6 +106,14 @@ export function FindingsSummary({
         )}
     </span>
   );
+}
+
+/** The per-severity icon counts alone, without the popover (file headers of the diff). */
+export function SeverityCounts({ findings }: { findings: FindingRecord[] }) {
+  const counts = countBySeverity(findings);
+  return FILTER_SEVERITIES.filter((sev) => counts[sev] > 0).map((sev) => (
+    <SeverityCount key={sev} sev={sev} count={counts[sev]} />
+  ));
 }
 
 function SeverityCount({ sev, count }: { sev: Severity; count: number }) {

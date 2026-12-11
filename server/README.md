@@ -60,6 +60,7 @@ flowchart LR
 ## API map (starter)
 
 Each module owns its routes (`modules/<name>/routes.ts`). Grouped by domain:
+<!-- updated from: server/src/modules/smart-diff/routes.ts (smart-diff node added to the Review subgraph; details in docs/smart-diff.md) -->
 
 ```mermaid
 flowchart TB
@@ -70,6 +71,7 @@ flowchart TB
   end
   subgraph Review["Review & runs"]
     reviews["reviews<br/>/pulls/:id/review · /reviews · /findings/:id/(accept|dismiss)<br/>/runs/:id/(events|trace)"]
+    smartDiff["smart-diff<br/>/pulls/:id/smart-diff"]
   end
   subgraph Agents["Agents"]
     agents["agents<br/>/agents · /agents/:id"]
