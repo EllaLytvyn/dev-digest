@@ -44,6 +44,12 @@ In a mutation with `scope` (one request at a time), invalidate in `onSettled` on
 ### 2026-12-02 · next build: "The Next.js plugin was not detected in your ESLint configuration"
 Register `@next/next` in a config object without `files`, and don't list `*.config.*` in `ignores` — Next checks detection by computing the config for `eslint.config.mjs` itself, so an ignored config file always looks plugin-less. Evidence: `client/eslint.config.mjs` (first plugins block), `pnpm build` output.
 
+### 2026-12-08 · @testing-library/user-event is not installed
+Use `fireEvent` from `@testing-library/react` in client tests (or add `user-event` to package.json as a deliberate change) — the `react-testing-library` skill recommends `userEvent`, and a test written that way fails on import. Evidence: `client/package.json` (no `user-event`); `FindingComment.test.tsx` first run failed on the missing module.
+
+### 2026-12-08 · Full `pnpm test` under heavy load fails unrelated suites
+Rerun a failing file in isolation (`pnpm exec vitest run <path>`) before blaming your change — at load avg ~60 the suite hits "Test timed out in 5000ms" / `findByRole` misses in SkillsList, VersionsTab, ConventionsView, Agent editor. Evidence: `SkillsList.test.tsx` failed in the full run, passed alone in 0.4s.
+
 ## Recurring Errors & Fixes
 <!-- error → cause → fix -->
 
@@ -52,6 +58,9 @@ Register `@next/next` in a config object without `files`, and don't list `*.conf
 
 ### 2026-12-03 · Safari: one click on a ticked checkbox toggles it twice
 Put `pointerEvents: "none"` on an icon that a click unmounts inside a `<label>`-wrapped button — React removes it before the label acts, so WebKit clicks the button again (two saves, the tick stays); Chrome does not show it and scripted `el.click()` was not how it was caught, so check with real mouse events in WebKit. Evidence: `src/vendor/ui/kit/Checkbox.tsx` / two POSTs to `/agents/:id/skills` per click.
+
+### 2026-12-08 · "MISSING_MESSAGE: Could not resolve 'prReview'" in diff-viewer tests
+Pass `prReview` (from `messages/en/prReview.json`) in `NextIntlClientProvider` messages for any test that renders `DiffViewer`/`FileCard`/`CodeLine` — they now call `useTranslations("prReview")`; the test still passes but stderr fills with IntlError. Evidence: `client/src/test/smoke.test.tsx:38` (`messages={{ shell, prReview }}`).
 
 ## Session Notes
 <!-- ### YYYY-MM-DD — 2–3 sentence summary -->
@@ -73,6 +82,9 @@ Added the /skills master-detail page (Config, Preview, Stats, Versions with diff
 
 ### 2026-12-03 — Conventions page
 Added `/repos/[repoId]/conventions` (decisions, rule editing, evidence links to GitHub, create-skill dialog) and the sidebar item. Every screen was compared with the assignment screenshots in a real browser; e2e flow `09-conventions`.
+
+### 2026-12-08 — Smart Diff
+Files changed tab now groups files by role (core → tests → wiring → docs → boilerplate) with a Smart/Original order toggle, and shows findings in the diff (group counter = files with findings, file dot, line stripe + label, inline FindingComment, outside-diff block). Docs: `client/docs/smart-diff.md`.
 
 ## Open Questions
 <!-- unresolved items, conflicting entries to review -->
