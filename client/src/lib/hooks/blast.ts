@@ -3,14 +3,14 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
-import type { BlastRadius } from "@devdigest/shared";
+import type { PrBlast } from "@devdigest/shared";
 import { queryKeys } from "./keys";
 
 /** GET /pulls/:id/blast — changed symbols and who calls them. */
 export function useBlast(prId: string | null | undefined) {
   return useQuery({
     queryKey: queryKeys.blast(prId),
-    queryFn: () => api.get<BlastRadius>(`/pulls/${prId}/blast`),
+    queryFn: () => api.get<PrBlast>(`/pulls/${prId}/blast`),
     enabled: !!prId,
   });
 }

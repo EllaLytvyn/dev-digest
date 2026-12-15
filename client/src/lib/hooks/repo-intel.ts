@@ -38,11 +38,11 @@ export function useRepoIntelStatus(repoId: string | null | undefined, poll = fal
   });
 }
 
-/** POST /repos/:id/resync → fetch latest + incremental reindex (resync, not re-clone). */
+/** POST /repos/:id/resync → fetch latest + reindex, full when incomplete (resync, not re-clone). */
 export function useResyncRepoIntel(repoId: string | null | undefined) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => api.post<{ status: string }>(`/repos/${repoId}/resync`),
+    mutationFn: () => api.post<{ status: string; degraded?: boolean }>(`/repos/${repoId}/resync`),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.repoIntelState(repoId) });
     },
