@@ -38,6 +38,9 @@ The tool callback's second argument is a `ServerContext` whose `ctx.mcpReq.signa
 ### 2026-12-15 · A project `.mcp.json` server stays "Pending approval" until a person approves it
 `claude mcp list` shows `devdigest: … ⏸ Pending approval` and no agent can approve it: the user opens `claude` in the repo root and accepts the server once. Evidence: `claude mcp list` output on a fresh `.mcp.json`.
 
+### 2026-12-15 · MCP Inspector 2.13 works with SDK v2 — use its CLI mode for a headless check (A8 confirmed)
+`npx -y @modelcontextprotocol/inspector --cli node_modules/.bin/tsx src/index.ts --method tools/list` (or `--method tools/call --tool-name get_conventions --tool-arg repo=quick-blog`) prints JSON without opening a browser; `npm run inspect` opens the web UI. Evidence: run from `devdigest-mcp/`, Inspector `--version` 2.13.0.
+
 ## Recurring Errors & Fixes
 <!-- error → cause → fix -->
 
