@@ -29,6 +29,7 @@ deterministic CRITICAL → **BLOCKED**, and the LLM passes are skipped.
 | `server` | `pnpm typecheck` → `pnpm lint` → `depcruise --ignore-known` → `vitest run` (no `*.it.test.ts`) |
 | `reviewer-core` | `npm run typecheck` → `vitest run` (also triggers the server gates: server type-checks its source) |
 | `e2e` | `npm run typecheck` |
+| `devdigest-mcp` | `npm run typecheck` → `vitest run` (also runs when `server/src/vendor/shared/` changes: it parses API responses with those contracts) |
 
 ## 2. Severity scale (normalize every skill onto this)
 

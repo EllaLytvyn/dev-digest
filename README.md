@@ -15,6 +15,7 @@ aliases, not published modules):
 | `client/`        | `@devdigest/web`            | Next.js 15 web app (the studio)                       | 3000 |
 | `reviewer-core/` | `@devdigest/reviewer-core`  | Pure review engine: diff → prompt → LLM → findings    | —    |
 | `e2e/`           | `@devdigest/e2e`            | Deterministic browser e2e (agent-browser)             | —    |
+| `devdigest-mcp/` | `@devdigest/mcp`            | Local stdio MCP server for Claude Code (HTTP client of the API) | — |
 | `server/src/vendor/shared` | `@devdigest/shared` | Zod contracts shared across every package             | —    |
 
 `repo-intel` (the codebase indexer that powers the **Indexed** badge and feeds
@@ -47,7 +48,18 @@ flowchart LR
   SHARED -.->|"one schema, every package"| WEB
   SHARED -.-> API
   SHARED -.-> ENGINE
+
+  CC["Claude Code"]
+  MCP["devdigest-mcp/<br/>stdio MCP server"]
+  CC -->|"starts via .mcp.json"| MCP
+  MCP -->|"HTTP 127.0.0.1:3001"| API
+  SHARED -.-> MCP
 ```
+
+<!-- updated from: .mcp.json, devdigest-mcp/README.md -->
+`devdigest-mcp/` is a separate local process: Claude Code starts it over stdio
+from `.mcp.json`, and it only calls the API on `127.0.0.1:3001` over HTTP — it
+holds no state and runs no reviews itself.
 
 The review flow end to end: **add a repo** → server clones it and `repo-intel`
 indexes it (the **Indexed** badge) → **import PRs** from GitHub → open a PR and
@@ -61,7 +73,24 @@ Each package has its own README with deeper diagrams:
 [`client`](client/README.md) (UI route map) ·
 [`server`](server/README.md) (API map) ·
 [`reviewer-core`](reviewer-core/README.md) (review pipeline) ·
-[`e2e`](e2e/README.md).
+[`e2e`](e2e/README.md) ·
+[`devdigest-mcp`](devdigest-mcp/README.md) (MCP tools).
+
+## Use DevDigest from Claude Code
+
+<!-- generated from: devdigest-mcp/README.md, .mcp.json -->
+1. Start the API: `./scripts/dev.sh` (add `--no-client` for the API only).
+2. Run `claude` in the repo root and approve the `devdigest` server from `.mcp.json`.
+
+Tools:
+
+- `list_agents` — list review agents.
+- `run_agent_on_pr` — run one agent on a pull request and get verdict and findings. **Starts a paid model run.**
+- `get_findings` — read findings of a review that already ran.
+- `get_conventions` — read the accepted coding conventions of a repository.
+- `get_blast_radius` — see symbols, callers, endpoints and crons a pull request affects.
+
+Setup, environment variables and common errors: [`devdigest-mcp/README.md`](devdigest-mcp/README.md).
 
 ## What works on day 1
 
@@ -102,6 +131,7 @@ This script:
 1. starts Postgres (`docker compose up -d`) and waits until it's healthy,
 2. creates `server/.env` and `client/.env` from `.env.example` if missing,
 3. installs deps in `server/` and `client/` (only when `node_modules` is absent),
+   plus `reviewer-core/` and `devdigest-mcp/` (`npm ci`; a failed `devdigest-mcp` install only warns),
 4. applies DB migrations and seeds demo data,
 5. launches the API (`:3001`) and the web app (`:3000`).
 
@@ -144,6 +174,7 @@ path filter — full strategy in **[`TESTING.md`](TESTING.md)**.
 | server integration (real Postgres) | `server-integration.yml` | yes |
 | reviewer-core (engine) | `reviewer-core.yml` | no |
 | web e2e (agent-browser, real stack) | `e2e-web.yml` | yes |
+| devdigest-mcp (`cd devdigest-mcp && npm test`) | `devdigest-mcp.yml` | no |
 
 Server tests split by filename: `*.it.test.ts` are DB-backed (testcontainers
 Postgres); everything else is hermetic. The browser e2e flows live in

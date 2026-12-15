@@ -51,8 +51,8 @@ const KEEP_JSON = /(^|\/)(package|tsconfig[^/]*)\.json$/;
 const SURFACES = [
   { id: 'ui', match: (f) => f.startsWith('client/') && !/\.test\.tsx?$/.test(f) },
   { id: 'ui-tests', match: (f) => f.startsWith('client/') },
-  { id: 'backend', match: (f) => /^(server|reviewer-core)\//.test(f) && !/\.test\.ts$/.test(f) },
-  { id: 'backend-tests', match: (f) => /^(server|reviewer-core)\//.test(f) },
+  { id: 'backend', match: (f) => /^(server|reviewer-core|devdigest-mcp)\//.test(f) && !/\.test\.ts$/.test(f) },
+  { id: 'backend-tests', match: (f) => /^(server|reviewer-core|devdigest-mcp)\//.test(f) },
   { id: 'e2e', match: (f) => f.startsWith('e2e/') },
   { id: 'infra', match: () => true }, // root scripts, CI workflows, config
 ];
@@ -109,6 +109,7 @@ const CHECKS = {
     ['test', 'pnpm', ['exec', 'vitest', 'run', '--exclude', '**/*.it.test.ts']]],
   'reviewer-core': [['typecheck', 'npm', ['run', '-s', 'typecheck']], ['test', 'npx', ['vitest', 'run', '--passWithNoTests']]],
   e2e: [['typecheck', 'npm', ['run', '-s', 'typecheck']]],
+  'devdigest-mcp': [['typecheck', 'npm', ['run', '-s', 'typecheck']], ['test', 'npx', ['vitest', 'run']]],
 };
 
 // ── deterministic rules (no LLM). They also see the files the LLM pass skips. ────────────────
@@ -223,6 +224,8 @@ function checks(root) {
   const files = changedFiles(root, base);
   const pkgs = Object.keys(CHECKS).filter((p) => files.some((f) => f.startsWith(`${p}/`)));
   if (pkgs.includes('reviewer-core') && !pkgs.includes('server')) pkgs.push('server'); // server type-checks reviewer-core src
+  // devdigest-mcp parses API responses with the server's vendored contracts
+  if (files.some((f) => f.startsWith(VENDOR.server)) && !pkgs.includes('devdigest-mcp')) pkgs.push('devdigest-mcp');
   const ran = [];
   for (const pkg of pkgs) for (const [name, cmd, args] of CHECKS[pkg]) {
     const t = Date.now();
