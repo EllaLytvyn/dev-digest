@@ -134,11 +134,14 @@ export class RepoIntelService implements RepoIntel {
 
   /**
    * Manual "re-analyze": advance the clone to `origin/<defaultBranch>` (so the
-   * index reflects the latest code), then run an incremental refresh. The
-   * incremental pass falls back to a full reindex internally when the diff base
-   * is unreachable or the indexer version moved, so this is always
-   * correct — never a destructive re-clone. Degrades (never throws) when the
-   * repo isn't cloned yet or the fetch fails.
+   * index reflects the latest code), then refresh. When the stored index is not
+   * `full` (e.g. `partial`) it runs a full reindex, because an incremental pass
+   * with an unchanged sha would only touch `updated_at` and never heal it; a
+   * repo that is too large stays `partial` and the UI says so. Otherwise it runs
+   * an incremental refresh, which itself falls back to a full reindex when there
+   * is no state row, the diff base is unreachable or the indexer version moved.
+   * Never a destructive re-clone. Degrades (never throws) when the repo isn't
+   * cloned yet or the fetch fails. The automatic refresh stays incremental-only.
    */
   async resyncRepo(repoId: string): Promise<IndexResult> {
     const startedAt = Date.now();
@@ -157,6 +160,10 @@ export class RepoIntelService implements RepoIntel {
         durationMs: Date.now() - startedAt,
         reason: `sync_failed:${err instanceof Error ? err.message : String(err)}`,
       };
+    }
+    const state = await this.repo.tryGetIndexState(repoId);
+    if (state && state.status !== 'full') {
+      return runFullIndex(this.container, this.repo, { repoId });
     }
     return runIncremental(this.container, this.repo, { repoId });
   }
