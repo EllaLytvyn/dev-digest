@@ -8,7 +8,7 @@ export const repoArg = z
   .string()
   .describe('Repository as owner/name, e.g. "acme/shop". A short name works when only one repository has it.');
 
-export const prArg = z.coerce.number().int().positive().describe('Pull request number on GitHub, e.g. 482.');
+export const prArg = z.coerce.number().int().positive().max(2_147_483_647).describe('Pull request number on GitHub, e.g. 482.');
 
 /** readOnly / destructive / idempotent / openWorld, per plan §10. */
 export const READ_LOCAL = {

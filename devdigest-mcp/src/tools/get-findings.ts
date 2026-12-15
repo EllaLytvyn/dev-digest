@@ -27,7 +27,7 @@ export function registerGetFindings(server: McpServer, deps: ToolDeps): void {
     'get_findings',
     {
       description:
-        'Read the verdict and findings of a review that already ran on a pull request: the latest run, or the one chosen by agent or run_id. Never starts a review (use run_agent_on_pr for that).',
+        'Read the verdict and findings of a review that already ran on a pull request: the latest run, or the one chosen by agent or run_id. Use it when the user asks what a review found; it never starts one (use run_agent_on_pr for that).',
       inputSchema: InputSchema,
       outputSchema: RunResultSchema,
       annotations: READ_OPEN_WORLD,

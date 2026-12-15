@@ -95,7 +95,7 @@ function httpError(status: number, text: string, route: string): ApiError {
   if (status === 422) {
     return new ApiError(`DevDigest rejected the request: ${detail}.`, init);
   }
-  return new ApiError(`DevDigest answered ${status} for ${route}: ${detail}.`, init);
+  return new ApiError(`DevDigest answered ${status} for ${route}: ${detail}. Check the arguments, then try again.`, init);
 }
 
 function badResponse(route: string, status: number): ApiError {

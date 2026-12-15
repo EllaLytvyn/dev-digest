@@ -68,6 +68,14 @@ describe('get_findings', () => {
     await c.close();
   });
 
+  it('rejects pr above int4 without any API call', async () => {
+    const c = await connect(registerGetFindings, routes());
+    const res = await get(c, { pr: 2147483648 });
+    expect(res.isError).toBe(true);
+    expect(c.fake.calls).toHaveLength(0);
+    await c.close();
+  });
+
   it('a failed latest run mentions the older finished run', async () => {
     const c = await connect(
       registerGetFindings,

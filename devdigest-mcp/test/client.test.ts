@@ -137,6 +137,9 @@ describe('createApiClient: errors', () => {
     expect(broken.message).toContain('DevDigest API failed (500)');
     expect(broken.message.length).toBeLessThan(400);
 
+    const other = await failure(clientFor({ 'GET /pulls/p1/blast': { status: 400, json: { error: { code: 'bad', message: 'nope' } } } }).api.getBlast('p1'));
+    expect(other.message).toBe('DevDigest answered 400 for GET /pulls/p1/blast: nope. Check the arguments, then try again.');
+
     const missing = await failure(api.getBlast('p1'));
     expect(missing).toMatchObject({ kind: 'http', status: 404, code: 'not_found' });
     expect(missing.message).toContain('Pull request not found');
@@ -178,5 +181,49 @@ describe('createApiClient: errors', () => {
     const err = await failure(createApiClient(config, spy).listRepos());
     expect(err.kind).toBe('network');
     expect(seen[0]?.redirect).toBe('error');
+  });
+});
+
+describe('createApiClient: permissions', () => {
+  it('has exactly 11 methods and the only write is POST /pulls/:id/review', async () => {
+    const seen: string[] = [];
+    const recording = (async (input: string | URL | Request, init?: RequestInit) => {
+      seen.push(`${(init?.method ?? 'GET').toUpperCase()} ${new URL(String(input)).pathname}`);
+      return new Response('{}', { status: 500 });
+    }) as typeof fetch;
+    const api = createApiClient(config, recording);
+
+    expect(Object.keys(api).sort()).toEqual(
+      [
+        'findPull',
+        'getBlast',
+        'getConventions',
+        'getPull',
+        'listActiveRuns',
+        'listAgents',
+        'listPulls',
+        'listRepos',
+        'listReviews',
+        'listRuns',
+        'triggerReview',
+      ].sort(),
+    );
+
+    await Promise.allSettled([
+      api.listRepos(),
+      api.listAgents(),
+      api.findPull('r1', 1),
+      api.listPulls('r1'),
+      api.getPull('p1'),
+      api.triggerReview('p1', 'a1'),
+      api.listRuns('p1'),
+      api.listActiveRuns('p1'),
+      api.listReviews('p1'),
+      api.getConventions('r1'),
+      api.getBlast('p1'),
+    ]);
+
+    expect(seen).toHaveLength(11);
+    expect(seen.filter((r) => !r.startsWith('GET '))).toEqual(['POST /pulls/p1/review']);
   });
 });

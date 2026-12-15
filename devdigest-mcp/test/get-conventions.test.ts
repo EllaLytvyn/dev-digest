@@ -48,6 +48,27 @@ describe('get_conventions', () => {
     await pending.close();
   });
 
+  it('sorts by confidence descending, ties keep API order', async () => {
+    const candidates = [
+      convention({ id: 'a', rule: 'A', confidence: 0.5 }),
+      convention({ id: 'b', rule: 'B', confidence: 0.9 }),
+      convention({ id: 'c', rule: 'C', confidence: 0.5 }),
+      convention({ id: 'd', rule: 'D', confidence: 0.7 }),
+    ];
+    const c = await connect(registerGetConventions, routes(conventionsView({ candidates })));
+    const sc = (await call(c)).structuredContent as { conventions: { rule: string }[] };
+    expect(sc.conventions.map((x) => x.rule)).toEqual(['B', 'D', 'A', 'C']);
+    await c.close();
+  });
+
+  it('keeps the highest-confidence 50 of 53', async () => {
+    const candidates = Array.from({ length: 53 }, (_, i) => convention({ id: `c-${i}`, rule: `R${i}`, confidence: i === 52 ? 1 : 0.5 }));
+    const c = await connect(registerGetConventions, routes(conventionsView({ candidates })));
+    const sc = (await call(c)).structuredContent as { conventions: { rule: string }[] };
+    expect(sc.conventions[0]?.rule).toBe('R52');
+    await c.close();
+  });
+
   it('caps at 50 accepted conventions and says how many exist', async () => {
     const candidates = Array.from({ length: 53 }, (_, i) => convention({ id: `c-${i}`, rule: `R${i}` }));
     const c = await connect(registerGetConventions, routes(conventionsView({ candidates })));

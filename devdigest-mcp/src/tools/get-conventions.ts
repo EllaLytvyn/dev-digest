@@ -9,8 +9,9 @@ const MAX_CONVENTIONS = 50;
 
 const OutputSchema = z.object({
   repo: z.string(),
-  total: z.number(),
-  conventions: z.array(
+  total: z.number().describe('All accepted conventions for the repository.'),
+  conventions: z
+    .array(
     z.object({
       rule: z.string(),
       category: z.string().optional(),
@@ -18,7 +19,8 @@ const OutputSchema = z.object({
       line: z.number().optional(),
       confidence: z.number(),
     }),
-  ),
+    )
+    .describe('At most 50, highest confidence first; hint says when more exist.'),
   hint: z.string().optional(),
 });
 
@@ -36,7 +38,8 @@ export function registerGetConventions(server: McpServer, deps: ToolDeps): void 
       handle(deps.log, async () => {
         const found = await resolveRepo(deps.api, repo);
         const view = await deps.api.getConventions(found.id);
-        const accepted = view.candidates.filter((c) => c.accepted === true);
+        // Array.prototype.sort is stable, so ties keep the API order.
+        const accepted = view.candidates.filter((c) => c.accepted === true).sort((a, b) => b.confidence - a.confidence);
         const shown = accepted.slice(0, MAX_CONVENTIONS).map(compactConvention);
 
         let hint: string | undefined;

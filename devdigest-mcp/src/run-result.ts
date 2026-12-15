@@ -26,7 +26,7 @@ export const FindingSchema = z.object({
   suggestion: z.string().nullable().optional(),
 });
 
-/** Response of get_findings and run_agent_on_pr (the latter sets `joined_existing_run`). */
+/** Response of get_findings; run_agent_on_pr extends it with `joined_existing_run`. */
 export const RunResultSchema = z.object({
   status: z.enum(['done', 'running']),
   repo: z.string(),
@@ -43,9 +43,11 @@ export const RunResultSchema = z.object({
   hidden_dismissed: z.number(),
   findings: z.array(FindingSchema),
   hint: z.string().optional(),
-  joined_existing_run: z.boolean().optional(),
 });
 export type RunResult = z.infer<typeof RunResultSchema>;
+
+export const RunAgentResultSchema = RunResultSchema.extend({ joined_existing_run: z.boolean() });
+export type RunAgentResult = z.infer<typeof RunAgentResultSchema>;
 
 export interface RunRef {
   /** `full_name`, as shown to the model. */

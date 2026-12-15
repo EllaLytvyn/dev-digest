@@ -3,14 +3,14 @@ import { z } from 'zod';
 import type { ToolDeps } from '../api.js';
 import { ApiError, ToolError } from '../errors.js';
 import { resolveAgent, resolvePull, resolveRepo } from '../http/resolve.js';
-import { loadRunResult, RunResultSchema, type RunRef, type RunResult } from '../run-result.js';
+import { loadRunResult, RunAgentResultSchema, type RunAgentResult, type RunRef } from '../run-result.js';
 import { handle, PAID_RUN, prArg, repoArg } from './common.js';
 
 export const POLL_INTERVAL_MS = 3000;
 const MAX_READ_FAILURES = 3;
 
 const DESCRIPTION =
-  'Run one DevDigest agent on a pull request, wait for it and return its verdict and findings. Starts a new paid review; if it is still running when the wait ends, returns status "running" and a run_id to read with get_findings.';
+  'Start a new paid DevDigest review of a pull request with one agent, wait for it and return its verdict and findings. Call it only when the user asks for a new review. If it is still running when the wait ends, returns status "running" and a run_id to read with get_findings.';
 
 const InputSchema = z.object({
   repo: repoArg,
@@ -42,7 +42,7 @@ function notStarted(err: ApiError): boolean {
   return err.kind === 'offline' || (err.kind === 'http' && err.status !== undefined && err.status < 500);
 }
 
-function runningResult(ref: RunRef, runId: string, agent: string, joined: boolean): RunResult {
+function runningResult(ref: RunRef, runId: string, agent: string, joined: boolean): RunAgentResult {
   return {
     status: 'running',
     repo: ref.repo,
@@ -60,7 +60,7 @@ function runningResult(ref: RunRef, runId: string, agent: string, joined: boolea
   };
 }
 
-async function runAgentOnPr(deps: ToolDeps, args: RunArgs, signal: AbortSignal): Promise<RunResult> {
+async function runAgentOnPr(deps: ToolDeps, args: RunArgs, signal: AbortSignal): Promise<RunAgentResult> {
   const { api, config } = deps;
 
   const repo = await resolveRepo(api, args.repo);
@@ -153,7 +153,7 @@ export function registerRunAgentOnPr(server: McpServer, deps: ToolDeps): void {
     {
       description: DESCRIPTION,
       inputSchema: InputSchema,
-      outputSchema: RunResultSchema,
+      outputSchema: RunAgentResultSchema,
       annotations: PAID_RUN,
     },
     (args, ctx) => handle(deps.log, () => runAgentOnPr(deps, args, ctx.mcpReq.signal)),
