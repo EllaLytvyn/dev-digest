@@ -6,7 +6,7 @@ import type {
   PrReviewComment,
 } from '@devdigest/shared';
 import { AppError, NotFoundError } from '../../platform/errors.js';
-import type { PullsRepository, RepoRow } from './repository.js';
+import type { PullRow, PullsRepository, RepoRow } from './repository.js';
 import { needsDiffStats, toPrDetail, toPrMeta } from './helpers.js';
 import { DIFF_STATS_BACKFILL_LIMIT } from './constants.js';
 
@@ -75,15 +75,16 @@ export class PullsService {
       }
     }
 
-    const prIds = rows.map((r) => r.id);
-    const [scores, costs] = await Promise.all([
-      this.deps.repo.latestReviewScores(prIds),
-      this.deps.repo.settledCostByPr(workspaceId, prIds),
-    ]);
-    const now = Date.now();
-    return rows.map((r) =>
-      toPrMeta(r, { score: scores.get(r.id) ?? null, costUsd: costs.get(r.id) ?? null, now }),
-    );
+    return this.toMetas(workspaceId, rows);
+  }
+
+  /** One PR by number, from the local DB only (never touches GitHub). */
+  async getByNumber(workspaceId: string, repoId: string, number: number): Promise<PrMeta> {
+    const repo = await this.requireRepo(workspaceId, repoId);
+    const row = await this.deps.repo.getPullByNumber(workspaceId, repo.id, number);
+    if (!row) throw new NotFoundError('Pull request not found');
+    const [meta] = await this.toMetas(workspaceId, [row]);
+    return meta!;
   }
 
   /** Manual refresh: sync the PR list and stamp last_polled_at. Never triggers a review. */
@@ -157,6 +158,19 @@ export class PullsService {
   }
 
   // ---- internals ----------------------------------------------------------
+
+  /** Rows → list DTOs with the latest review score and settled cost attached. */
+  private async toMetas(workspaceId: string, rows: PullRow[]): Promise<PrMeta[]> {
+    const prIds = rows.map((r) => r.id);
+    const [scores, costs] = await Promise.all([
+      this.deps.repo.latestReviewScores(prIds),
+      this.deps.repo.settledCostByPr(workspaceId, prIds),
+    ]);
+    const now = Date.now();
+    return rows.map((r) =>
+      toPrMeta(r, { score: scores.get(r.id) ?? null, costUsd: costs.get(r.id) ?? null, now }),
+    );
+  }
 
   private async requireRepo(workspaceId: string, repoId: string): Promise<RepoRow> {
     const repo = await this.deps.repo.getRepo(workspaceId, repoId);

@@ -64,4 +64,17 @@ describe('routes (no DB)', () => {
     expect(res.json().error.code).toBe('validation_error');
     await app.close();
   });
+
+  it.each(['abc', '0', '-1', '1.5', '99999999999'])(
+    'GET /repos/:id/pulls/%s → 422 for a bad PR number',
+    async (bad) => {
+      const app = await buildApp({ config });
+      const res = await app.inject({
+        method: 'GET',
+        url: `/repos/00000000-0000-4000-8000-000000000000/pulls/${bad}`,
+      });
+      expect(res.statusCode).toBe(422);
+      await app.close();
+    },
+  );
 });

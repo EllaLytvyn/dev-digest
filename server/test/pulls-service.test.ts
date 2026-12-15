@@ -45,6 +45,8 @@ function makeRepo(rows: PullRow[] = []) {
   const stub = {
     getRepo: async (ws: string, id: string) => (ws === WS && id === REPO.id ? REPO : undefined),
     getRepoById: async (id: string) => (id === REPO.id ? REPO : undefined),
+    getPullByNumber: async (ws: string, repoId: string, n: number) =>
+      rows.find((r) => r.workspaceId === ws && r.repoId === repoId && r.number === n),
     getPull: async (_ws: string, id: string) => rows.find((r) => r.id === id),
     listByRepo: async () => rows,
     upsertFromList: async (_ws: string, _repoId: string, pr: PrMeta) => {
@@ -134,5 +136,29 @@ describe('PullsService', () => {
     const svc = new PullsService({ repo: makeRepo().repo, github: offline, log: silentLog });
     await expect(svc.listForRepo(WS, 'nope')).rejects.toBeInstanceOf(NotFoundError);
     await expect(svc.getDetail(WS, 'nope')).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('getByNumber returns the PR with score and cost and never calls GitHub', async () => {
+    const r = makeRepo([pullRow(1)]);
+    let clientRequests = 0;
+    const svc = new PullsService({
+      repo: r.repo,
+      github: async () => {
+        clientRequests++;
+        return new MockGitHubClient();
+      },
+      log: silentLog,
+    });
+
+    const meta = await svc.getByNumber(WS, REPO.id, 1);
+
+    expect(meta).toMatchObject({ id: 'pr-1', number: 1, score: 87, cost_usd: 0.0123 });
+    expect(clientRequests).toBe(0);
+  });
+
+  it('getByNumber: unknown PR number or repo → NotFoundError', async () => {
+    const svc = new PullsService({ repo: makeRepo([pullRow(1)]).repo, github: offline, log: silentLog });
+    await expect(svc.getByNumber(WS, REPO.id, 99)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(svc.getByNumber(WS, 'nope', 1)).rejects.toBeInstanceOf(NotFoundError);
   });
 });
