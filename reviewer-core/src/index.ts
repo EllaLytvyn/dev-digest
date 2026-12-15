@@ -19,6 +19,15 @@ export {
   type AssembledPrompt,
 } from './prompt.js';
 
+// Prompt-assembly metadata (sizes/trust only, never content).
+export {
+  estimateTokens,
+  fingerprint,
+  describeSection,
+  type PromptSectionMeta,
+  type PromptAssemblyReport,
+} from './prompt-report.js';
+
 // Citation grounding — the mandatory mechanical gate for diff findings.
 export { groundFindings, groundingSummary, type GroundingResult } from './grounding.js';
 

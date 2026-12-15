@@ -14,7 +14,7 @@
 | `modules/<m>/repository.ts`, `reviews/repository/*.repo.ts` | Infrastructure | The only module files that import `drizzle-orm` / `db/schema` |
 | `adapters/<x>/*` | Infrastructure | One SDK per adapter; mocks in `adapters/mocks.ts` |
 | `db/*` | Infrastructure | `migrations/` is do-not-touch |
-| `platform/*` | Infrastructure + composition root | `container.ts` = composition root; `errors.ts` is framework-agnostic and importable by services |
+| `platform/*` | Infrastructure + composition root | `container.ts` = composition root; `errors.ts` is framework-agnostic and importable by services; so are the helpers with no env, SDK or DB access — `prompt.ts`, `prompt-log.ts` (pure) and `run-logger.ts` (writes only to injected sinks) |
 | `modules/<m>/routes.ts`, `modules/index.ts`, `_shared/context.ts`, `_shared/schemas.ts` | Presentation | `_shared/schemas.ts` holds route param schemas |
 | `server.ts`, `app.ts` | Presentation / bootstrap | |
 

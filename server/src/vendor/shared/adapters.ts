@@ -224,6 +224,12 @@ export interface GitClient {
   blame(repo: RepoRef, path: string): Promise<BlameLine[]>;
   log(repo: RepoRef, path?: string): Promise<GitCommit[]>;
   readFile(repo: RepoRef, path: string): Promise<string>;
+  /**
+   * Read a file as it exists at a commit (`git show <ref>:<path>`), so files added in
+   * the PR itself are readable. `ref` must be `pr-<digits>` or a 7–40 char hex SHA;
+   * `path` must be repo-relative (no `..`, absolute paths or NUL). Throws otherwise.
+   */
+  readFileAtRef(repo: RepoRef, ref: string, path: string): Promise<string>;
   clonePathFor(repo: RepoRef): string;
 }
 

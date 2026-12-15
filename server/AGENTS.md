@@ -24,6 +24,7 @@ Search `server/docs/`, `server/specs/`, `server/INSIGHTS.md` first.
 - Indexer / repo map → read `server/src/modules/repo-intel/README.md`
 - Indexer pitfalls → read `server/src/modules/repo-intel/INSIGHTS.md`
 - Deep architecture → `server/docs/` · feature acceptance → `server/specs/` · pitfalls → `server/INSIGHTS.md`
+- Smart Diff route, `classifyFile` rules, "latest review" rule → read `server/docs/smart-diff.md`
 - Routes, plugins, hooks, error handling → invoke skill `fastify-best-practices`
 - Queries, relations, transactions, migrations → invoke skill `drizzle-orm-patterns`
 - New table, index, constraint → invoke skill `postgresql-table-design`

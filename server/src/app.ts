@@ -1,4 +1,5 @@
 import Fastify, { type FastifyInstance } from 'fastify';
+import { randomUUID } from 'node:crypto';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
@@ -48,6 +49,11 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
     // Explicit 1MB cap on request bodies (PR comments, settings payloads are
     // small). Protects against oversized/abusive payloads.
     bodyLimit: 1_048_576,
+    // UUID request ids: Fastify's default `req-1, req-2…` restarts at every
+    // boot, so ids collide across runs and cannot serve as a correlation id in
+    // aggregated logs. `requestIdHeader` is deliberately NOT enabled — a client
+    // must not be able to choose its own id (spoofing / log injection).
+    genReqId: () => randomUUID(),
     logger:
       config.logLevel === 'silent'
         ? false
@@ -59,6 +65,19 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
                 : undefined,
           },
   });
+
+  // Verbose prompt logging is local-only (see promptLogVerboseRefusal). A refused
+  // request is not fatal: config already forced verbose off, we just say why.
+  // `?.`: tests may build a partial config without `promptLog`.
+  const promptLog = config.promptLog;
+  if (promptLog?.refused) {
+    app.log.warn(
+      { reason: promptLog.refused },
+      'PROMPT_LOG_VERBOSE ignored — verbose prompt logging is local-only',
+    );
+  } else if (promptLog?.verbose) {
+    app.log.info('prompt logging: verbose (local only) — lengths, paths, fingerprints; never content');
+  }
 
   // Use zod schemas directly for request validation + response serialization.
   // Routes opt in per-module via `app.withTypeProvider<ZodTypeProvider>()`.

@@ -13,6 +13,7 @@ Search `client/docs/`, `client/specs/`, `client/INSIGHTS.md` first.
 - Page/route map, commands → read `client/README.md`
 - UI kit → read `client/src/vendor/ui/README.md`
 - Deep-dives → `client/docs/` · UI/flow specs → `client/specs/` · findings → `client/INSIGHTS.md`
+- Smart Diff UI (role groups, findings in the diff, order/comment toggles) → read `client/docs/smart-diff.md`
 - App Router, RSC boundaries, data fetching → invoke skill `next-best-practices`
 - Where a file/component/helper/constant goes, splitting components, module boundaries → invoke skill `frontend-ui-architecture`
 - Components, hooks, state → invoke skill `react-best-practices`
