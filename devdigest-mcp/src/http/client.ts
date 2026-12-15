@@ -1,8 +1,8 @@
 import {
   Agent,
   ApiErrorBody,
-  BlastRadius,
   ConventionsView,
+  PrBlast,
   PrDetail,
   PrMeta,
   Repo,
@@ -176,6 +176,6 @@ export function createApiClient(
       request('GET', `/pulls/${enc(prId)}/runs/active`, ActiveRunSchema.array()),
     listReviews: (prId) => request('GET', `/pulls/${enc(prId)}/reviews`, ReviewRecord.array()),
     getConventions: (repoId) => request('GET', `/repos/${enc(repoId)}/conventions`, ConventionsView),
-    getBlast: (prId) => request('GET', `/pulls/${enc(prId)}/blast`, BlastRadius),
+    getBlast: (prId) => request('GET', `/pulls/${enc(prId)}/blast`, PrBlast),
   };
 }

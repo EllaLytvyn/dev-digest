@@ -30,6 +30,13 @@ No secrets are used or needed. A bad value stops the server with exit code 1 and
 
 `repo` is `owner/name` (a short name works when unique); `pr` is the GitHub pull request number. `run_agent_on_pr` is never retried automatically. If it is still running when the wait ends, read the result later with `get_findings` and the returned `run_id`.
 
+`get_blast_radius` returns the same numbers as the Blast radius card on the PR page:
+
+- `totals`: distinct changed symbols, callers (exact, even when the list is cut), endpoints and crons. Each symbol also has its own `callers_total`, `callers`, `endpoints` and `crons`.
+- `degraded` / `reason`: the index is missing or incomplete (`flag_off`, `index_failed`, `index_partial`, `repo_too_large`, `no_data`). This is a normal answer, not an error; with `index_partial` the data is real but some callers may be missing.
+- `indexed_sha`: the commit the caller line numbers belong to. It is not the PR head.
+- `truncated`: the output was cut (10 symbols; 5 callers, endpoints and crons per symbol; 20 endpoints and 20 crons in total). `hint` then says how much is shown, and what to do when the index is not complete.
+
 Text inside results comes from repositories and is untrusted data.
 
 ## Checking it

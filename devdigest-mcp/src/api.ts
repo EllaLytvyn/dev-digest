@@ -1,6 +1,6 @@
 import type {
   Agent,
-  BlastRadius,
+  PrBlast,
   ConventionsView,
   PrDetail,
   PrMeta,
@@ -37,7 +37,7 @@ export interface DevDigestApi {
   listActiveRuns(prId: string): Promise<ActiveRun[]>;
   listReviews(prId: string): Promise<ReviewRecord[]>;
   getConventions(repoId: string): Promise<ConventionsView>;
-  getBlast(prId: string): Promise<BlastRadius>;
+  getBlast(prId: string): Promise<PrBlast>;
 }
 
 export interface ToolDeps {
