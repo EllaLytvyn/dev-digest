@@ -3,6 +3,9 @@
   "inScope": "IN SCOPE",
   "outOfScope": "OUT OF SCOPE",
   "recompute": "Recompute",
+  "emptyTitle": "Intent not yet analysed",
+  "emptyBody": "Run review agents to analyse the intent and scope of this pull request.",
+  "run": "Run Intent",
   "loading": "Loading intent…",
   "errorTitle": "Couldn't load the intent"
 }

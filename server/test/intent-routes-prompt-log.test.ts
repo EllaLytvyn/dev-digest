@@ -31,7 +31,7 @@ function makeService(): IntentService {
     repo: {
       getPull: async () => ({ id: PR_ID, repoId: 'repo-1', number: 7, title: 'Add a', body: null }),
       getRepo: async () => ({ owner: 'o', name: 'r', clonePath: null }),
-      getIntent: async () => undefined, // GET must compute (cache miss) so both routes log
+      getIntent: async () => undefined,
       upsertIntent: async () => undefined,
     },
     loadDiff: async () => diff,
@@ -83,7 +83,6 @@ beforeEach(() => {
 const records = () => lines.filter((l) => l.event === 'prompt_assembly');
 
 describe.each([
-  ['GET /pulls/:id/intent', 'GET' as const, `/pulls/${PR_ID}/intent`],
   ['POST /pulls/:id/intent/recompute', 'POST' as const, `/pulls/${PR_ID}/intent/recompute`],
 ])('%s', (_name, method, url) => {
   it('logs one prompt_assembly whose correlationId equals this request id', async () => {
@@ -107,5 +106,15 @@ describe.each([
     const ids = records().map((r) => r.correlationId);
     expect(ids).toEqual(requestIds);
     expect(new Set(ids).size).toBe(2);
+  });
+});
+
+describe('GET /pulls/:id/intent', () => {
+  it('returns JSON null for a PR without an intent and never calls the model', async () => {
+    const res = await app.inject({ method: 'GET', url: `/pulls/${PR_ID}/intent` });
+    expect(res.statusCode).toBe(200);
+    // The client parses the body as JSON, so an empty body would break it.
+    expect(res.body).toBe('null');
+    expect(records()).toHaveLength(0);
   });
 });

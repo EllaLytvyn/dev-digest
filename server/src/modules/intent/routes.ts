@@ -17,7 +17,7 @@ function reqLog(req: FastifyRequest): IntentLog {
 
 /**
  * PR intent. Workspace-scoped.
- *   GET  /pulls/:id/intent            → stored intent; computed (one cheap model call) when missing
+ *   GET  /pulls/:id/intent            → stored intent or `null`; never calls the model
  *   POST /pulls/:id/intent/recompute  → always recomputes
  */
 export default async function intentRoutes(appBase: FastifyInstance) {
@@ -28,13 +28,12 @@ export default async function intentRoutes(appBase: FastifyInstance) {
   app.get(
     '/pulls/:id/intent',
     {
-      schema: { params: IdParams, response: { 200: PrIntentRecord } },
-      // A cache miss makes an LLM call; looser than recompute because normal loads hit the cache.
-      config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
+      // `null` = not analysed yet (a normal state); 404 stays reserved for an unknown PR.
+      schema: { params: IdParams, response: { 200: PrIntentRecord.nullable() } },
     },
     async (req) => {
       const { workspaceId } = await getContext(container, req);
-      return service.getOrCompute(workspaceId, req.params.id, reqLog(req), { correlationId: req.id });
+      return service.get(workspaceId, req.params.id);
     },
   );
 
