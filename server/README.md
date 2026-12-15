@@ -73,6 +73,7 @@ flowchart TB
     reviews["reviews<br/>/pulls/:id/review · /reviews · /findings/:id/(accept|dismiss)<br/>/runs/:id/(events|trace)"]
     smartDiff["smart-diff<br/>/pulls/:id/smart-diff"]
     blast["blast<br/>/pulls/:id/blast"]
+    prHistory["pr-history<br/>/pulls/:id/history"]
   end
   subgraph Agents["Agents"]
     agents["agents<br/>/agents · /agents/:id"]
@@ -93,6 +94,13 @@ flowchart TB
 read from the local DB only — it never calls GitHub. `404` if the repo or the PR
 is not in this workspace; `422` for an invalid uuid or number (the number must be
 a positive integer within Postgres int4).
+
+<!-- updated from: server/src/modules/pr-history/routes.ts, server/src/modules/blast/routes.ts -->
+`GET /pulls/:id/history` lists up to 10 earlier merged PRs that touched the same
+files (one GitHub GraphQL call, 30 requests/min). It needs a GitHub token:
+without one it answers `config_error`; a GitHub failure is a `502`. `GET
+/pulls/:id/blast` is DB-only and does not depend on it. Details:
+[`docs/blast-radius.md`](docs/blast-radius.md).
 
 ## Environment
 

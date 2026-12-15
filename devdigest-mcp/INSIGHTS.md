@@ -50,6 +50,9 @@ The tool callback's second argument is a `ServerContext` whose `ctx.mcpReq.signa
 ### 2026-12-15 — package created (T0–T6)
 Built the five-tool stdio server as a thin HTTP client over the API, plus `GET /repos/:id/pulls/:number` in the server; 120 hermetic tests incl. a stdio smoke on the `.mcp.json` command. Plan-verifier PASS, architecture review 0 critical; two more v1 borderline decisions (pre-POST diff check, head_sha sync) recorded in plan §6.
 
+### 2026-12-15 — get_blast_radius matches the card
+The tool now returns per-symbol endpoints/crons, `degraded` / `reason` and explicit truncation; totals count `downstream` (distinct names), like the card, not `changed_symbols`. Checked live on upstream PRs #29, #303 and #318.
+
 ## Open Questions
 <!-- unresolved items, conflicting entries to review -->
 

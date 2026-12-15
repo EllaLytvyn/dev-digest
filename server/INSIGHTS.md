@@ -20,6 +20,9 @@ Its repo is never cloned, so the review falls back to `pr_files.patch`, which th
 ### 2026-12-02 · Read-then-write agent version bump lost concurrent edits
 Don't compute `version + 1` from a plain read and update in a separate statement: 5 parallel `AgentsRepository.update` calls ended at version 3 (not 6) with snapshots missing. Do the read with `.for('update')` inside the same `db.transaction` as the update and the `agent_versions` snapshot. Evidence: `src/modules/agents/repository.ts` (`update`), `test/transactions.it.test.ts` ("concurrent config edits").
 
+### 2026-12-15 · Looking up PR history by the biggest changed files
+Pick files with `deletions > 0` first: the biggest files of a PR are often new, have no history on the base branch and crowd out the modified ones, so real prior PRs came back empty (quick-blog #34). `git log` is no alternative, the clones are shallow (1 commit). Evidence: `src/modules/pr-history/helpers.ts` (`pickPaths`).
+
 ## Codebase Patterns
 <!-- non-default conventions, architecture decisions + their reason -->
 
@@ -148,6 +151,9 @@ Built the `conventions` module (code picks files, one model call, code verifies 
 
 ### 2026-12-08 — Smart Diff
 Added `server/src/modules/smart-diff/` (pure `classifyFile` + first-match-wins rules in `constants.ts`, `GET /pulls/:id/smart-diff`, no LLM) and extended `SmartDiffRole` to five roles in both shared copies. Built via planner → 8 implementer tasks → plan-verifier ∥ architecture-reviewer (CLEAN) → doc-writer (`server/docs/smart-diff.md`).
+
+### 2026-12-15 — Blast Radius
+Extended `GET /pulls/:id/blast` to `PrBlast` (reason, `indexed_sha`, per-symbol cap), added `GET /pulls/:id/history` (one GraphQL call behind `PrHistoryReader`) and made Resync rebuild an incomplete index. Plan and its deviations: `docs/plans/blast-radius.md` (§8); good demo PRs in the dev DB are upstream #303 and #318.
 
 ## Open Questions
 <!-- unresolved items, conflicting entries to review -->

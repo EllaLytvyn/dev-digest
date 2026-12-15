@@ -38,6 +38,9 @@ Roll back optimistic state on error but don't toast it yourself — the `Mutatio
 ### 2026-12-03 · Optimistic queue: refetch only after the last queued mutation
 In a mutation with `scope` (one request at a time), invalidate in `onSettled` only when `qc.isMutating({ mutationKey }) === 1` — an earlier refetch returns the server state from before the later clicks and flips them back on screen. Evidence: `src/lib/hooks/conventions.ts` (`useUpdateConvention`).
 
+### 2026-12-15 · A query that may fail quietly needs `meta: { quiet: true }`
+Set it on optional blocks (e.g. prior PRs without a GitHub token) — otherwise `QueryCache.onError` toasts every 5xx, even when the block already shows its own muted text. Evidence: `src/lib/providers.tsx` (`QueryCache`), `src/lib/hooks/pr-history.ts`.
+
 ## Tool & Library Notes
 <!-- dependency quirks -->
 
@@ -55,6 +58,9 @@ Take colours from `src/vendor/ui/styles.css` (`--bg-primary`, `--text-primary`; 
 
 ### 2026-12-11 · Button `active` works only with kind="tertiary"
 Use `kind="tertiary"` for toggles and segmented controls — `ghost` ignores `active`, so both options look the same. Evidence: `src/vendor/ui/primitives/Button.tsx` (`kinds`).
+
+### 2026-12-15 · An inline `border: "none"` after `borderTop` erases the line
+Put the shorthand first and the side after it — in a style object the later key wins, so the card divider was invisible with all tests green. Evidence: `OverviewTab/BlastCard/styles.ts` (`divider`).
 
 ## Recurring Errors & Fixes
 <!-- error → cause → fix -->
@@ -97,6 +103,9 @@ Added `/repos/[repoId]/conventions` (decisions, rule editing, evidence links to 
 
 ### 2026-12-08 — Smart Diff
 Files changed tab now groups files by role (core → tests → wiring → docs → boilerplate) with a Smart/Original order toggle, and shows findings in the diff (group counter = files with findings, file dot, line stripe + label, inline FindingComment, outside-diff block). Docs: `client/docs/smart-diff.md`.
+
+### 2026-12-15 — Blast Radius card
+Rebuilt the card as `OverviewTab/BlastCard/` (tree, SVG graph, index notice with Resync, prior PRs). The browser check caught what 170+ green tests did not: endpoints column outside the card, an invisible divider, duplicated caller names.
 
 ## Open Questions
 <!-- unresolved items, conflicting entries to review -->
