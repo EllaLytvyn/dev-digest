@@ -43,6 +43,40 @@ export const BlastRadius = z.object({
 });
 export type BlastRadius = z.infer<typeof BlastRadius>;
 
+/** Why the blast radius is missing or incomplete (same values as repo-intel's DegradedReason). */
+export const BlastDegradedReason = z.enum([
+  'flag_off',
+  'index_failed',
+  'index_partial',
+  'repo_too_large',
+  'no_data',
+]);
+export type BlastDegradedReason = z.infer<typeof BlastDegradedReason>;
+
+/** `callers` may be capped (highest rank first); `callers_total`, endpoints and crons cover all of them. */
+export const PrBlastImpact = DownstreamImpact.extend({
+  callers_total: z.number().int().nonnegative(),
+});
+export type PrBlastImpact = z.infer<typeof PrBlastImpact>;
+
+/** Endpoints and crons declared in one caller file; links a caller to what it exposes. */
+export const BlastFileFacts = z.object({
+  file: z.string(),
+  endpoints: z.array(z.string()),
+  crons: z.array(z.string()),
+});
+export type BlastFileFacts = z.infer<typeof BlastFileFacts>;
+
+/** GET /pulls/:id/blast. Assignable to BlastRadius. Line numbers are valid at `indexed_sha`, not at the PR head. */
+export const PrBlast = BlastRadius.extend({
+  downstream: z.array(PrBlastImpact),
+  file_facts: z.array(BlastFileFacts),
+  degraded: z.boolean(),
+  reason: BlastDegradedReason.nullable(),
+  indexed_sha: z.string().nullable(),
+});
+export type PrBlast = z.infer<typeof PrBlast>;
+
 // ---- Risks ----
 export const RiskSeverity = z.enum(['high', 'medium', 'low']);
 export type RiskSeverity = z.infer<typeof RiskSeverity>;
