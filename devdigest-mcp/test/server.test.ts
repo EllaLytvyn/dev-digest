@@ -72,6 +72,23 @@ describe('server contract', () => {
     }
   });
 
+  it('lists no `type` arrays: clients with a single-type dialect reject them', async () => {
+    const { tools } = await listTools();
+    const found: string[] = [];
+    const walk = (node: unknown, at: string): void => {
+      if (node === null || typeof node !== 'object') return;
+      for (const [key, value] of Object.entries(node)) {
+        if (key === 'type' && Array.isArray(value)) found.push(at);
+        walk(value, `${at}.${key}`);
+      }
+    };
+    for (const tool of tools) {
+      walk(tool.inputSchema, `${tool.name}.input`);
+      walk(tool.outputSchema, `${tool.name}.output`);
+    }
+    expect(found).toEqual([]);
+  });
+
   it('stays inside the context budget', async () => {
     const { tools, instructions } = await listTools();
     expect(INSTRUCTIONS.length).toBeLessThanOrEqual(600);

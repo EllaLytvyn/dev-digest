@@ -17,7 +17,7 @@ const InputSchema = z.object({
   response_format: z
     .enum(['concise', 'detailed'])
     .default('concise')
-    .describe('concise: severity, title, location, short rationale. detailed adds id, category, confidence, suggestion.'),
+    .describe('concise: severity, category, title, location, short rationale and suggestion. detailed adds id, confidence, end_line, full texts.'),
   limit: z.coerce.number().int().min(1).max(MAX_LIMIT).default(DEFAULT_LIMIT).describe('Findings per page, 1 to 50.'),
   offset: z.coerce.number().int().min(0).default(0).describe('Findings to skip, for the next page.'),
 });

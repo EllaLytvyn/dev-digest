@@ -551,8 +551,8 @@ implementer-guard забороняє ці файли й встановлення
   counts: { critical, warning, suggestion },                    // без dismissed, до min_severity
   total, returned, offset, hidden_dismissed, findings: [], hint? }
 
-// finding, concise:  { severity, title, file, line, rationale }   line = start_line, rationale ≤ 350
-// finding, detailed: + { id, category, confidence, end_line, suggestion }, тексти ≤ 4000
+// finding, concise:  { severity, title, file, line, category, rationale, suggestion? }   line = start_line, тексти ≤ 350
+// finding, detailed: + { id, confidence, end_line }, тексти ≤ 4000
 ```
 `hint` каже, як отримати наступну сторінку (`offset`) або завершити прогін: `Call get_findings with repo "…", pr …, run_id "…".`
 

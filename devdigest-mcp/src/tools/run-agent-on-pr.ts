@@ -1,9 +1,10 @@
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { McpServer, ServerContext } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import type { ToolDeps } from '../api.js';
 import { ApiError, ToolError } from '../errors.js';
 import { resolveAgent, resolvePull, resolveRepo } from '../http/resolve.js';
 import { loadRunResult, RunAgentResultSchema, type RunAgentResult, type RunRef } from '../run-result.js';
+import type { Logger } from '../log.js';
 import { handle, PAID_RUN, prArg, repoArg } from './common.js';
 
 export const POLL_INTERVAL_MS = 3000;
@@ -19,6 +20,27 @@ const InputSchema = z.object({
 });
 
 type RunArgs = z.infer<typeof InputSchema>;
+
+/** Tells the client the call is alive: clients that drop a call after 60 s start their clock again. */
+type Beat = (waitedMs: number) => Promise<void>;
+
+function progressBeat(ctx: ServerContext, totalMs: number, log: Logger): Beat {
+  const progressToken = ctx.mcpReq._meta?.progressToken;
+  // No token: the client did not ask for progress, and the spec forbids sending it.
+  if (progressToken === undefined) return async () => {};
+  return async (waitedMs) => {
+    const progress = Math.round(waitedMs / 1000);
+    try {
+      await ctx.mcpReq.notify({
+        method: 'notifications/progress',
+        params: { progressToken, progress, total: Math.round(totalMs / 1000), message: `Review is running, ${progress} s` },
+      });
+    } catch (err) {
+      // Progress is a courtesy: the paid run must still be awaited and returned.
+      log.error('progress notification failed', err);
+    }
+  };
+}
 
 const q = (s: string): string => JSON.stringify(s);
 const sentence = (s: string): string => (/[.!?]$/.test(s.trim()) ? s.trim() : `${s.trim()}.`);
@@ -60,7 +82,7 @@ function runningResult(ref: RunRef, runId: string, agent: string, joined: boolea
   };
 }
 
-async function runAgentOnPr(deps: ToolDeps, args: RunArgs, signal: AbortSignal): Promise<RunAgentResult> {
+async function runAgentOnPr(deps: ToolDeps, args: RunArgs, signal: AbortSignal, beat: Beat): Promise<RunAgentResult> {
   const { api, config } = deps;
 
   const repo = await resolveRepo(api, args.repo);
@@ -142,6 +164,7 @@ async function runAgentOnPr(deps: ToolDeps, args: RunArgs, signal: AbortSignal):
     const step = Math.min(POLL_INTERVAL_MS, config.runWaitMs - waited);
     await sleep(step, signal);
     waited += step;
+    if (!signal.aborted) await beat(waited);
   }
 
   return runningResult(ref, runId, agent.name, joined);
@@ -156,6 +179,6 @@ export function registerRunAgentOnPr(server: McpServer, deps: ToolDeps): void {
       outputSchema: RunAgentResultSchema,
       annotations: PAID_RUN,
     },
-    (args, ctx) => handle(deps.log, () => runAgentOnPr(deps, args, ctx.mcpReq.signal)),
+    (args, ctx) => handle(deps.log, () => runAgentOnPr(deps, args, ctx.mcpReq.signal, progressBeat(ctx, deps.config.runWaitMs, deps.log))),
   );
 }

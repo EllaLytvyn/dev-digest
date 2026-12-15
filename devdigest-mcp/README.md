@@ -28,7 +28,9 @@ No secrets are used or needed. A bad value stops the server with exit code 1 and
 | `get_conventions` | read the accepted coding conventions of a repository | free |
 | `get_blast_radius` | see symbols, callers, endpoints and crons a pull request affects | free |
 
-`repo` is `owner/name` (a short name works when unique); `pr` is the GitHub pull request number. `run_agent_on_pr` is never retried automatically. If it is still running when the wait ends, read the result later with `get_findings` and the returned `run_id`.
+`repo` is `owner/name` (a short name works when unique); `pr` is the GitHub pull request number. `run_agent_on_pr` is never retried automatically. If it is still running when the wait ends, read the result later with `get_findings` and the returned `run_id`. While it waits it sends progress notifications every 3 s to clients that ask for them.
+
+Each finding has `severity`, `category`, `title`, `file`, `line`, `rationale` and, when the agent gave one, `suggestion`.
 
 `get_blast_radius` returns the same numbers as the Blast radius card on the PR page:
 
@@ -41,7 +43,7 @@ Text inside results comes from repositories and is untrusted data.
 
 ## Checking it
 
-- Inspector: `npm run inspect`, then list the tools and call `list_agents`.
+- Inspector: `npm run inspect`, then list the tools and call `list_agents`. `run_agent_on_pr` there waits up to 600 s and returns the findings; its progress notifications stop the Inspector from dropping the call after 60 s.
 - Claude Code: ask "list the DevDigest agents".
 - Tests: `npm test` and `npm run typecheck`. They need `server/node_modules` (the shared contracts resolve Zod 3 from there).
 

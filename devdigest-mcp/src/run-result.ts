@@ -4,6 +4,13 @@ import type { DevDigestApi } from './api.js';
 import { ToolError } from './errors.js';
 import { clip, compactFinding, severityRank, sortFindings, type ResponseFormat } from './format.js';
 
+/**
+ * A required-but-nullable output field, listed as `anyOf: [{type}, {type: "null"}]`. Without the
+ * description on the inner type Zod folds it into `type: [..., "null"]`, which some MCP clients reject.
+ */
+export const orNull = <T extends z.ZodType>(type: T, description: string) =>
+  z.union([type.describe(description), z.null()]);
+
 export const DEFAULT_LIMIT = 10;
 export const MAX_LIMIT = 50;
 const MAX_SUMMARY = 600;
@@ -18,12 +25,12 @@ export const FindingSchema = z.object({
   file: z.string(),
   line: z.number(),
   rationale: z.string(),
+  category: z.string().optional(),
   // detailed format only
   id: z.string().optional(),
-  category: z.string().optional(),
   confidence: z.number().optional(),
   end_line: z.number().optional(),
-  suggestion: z.string().nullable().optional(),
+  suggestion: orNull(z.string(), 'Proposed fix; null when there is none.').optional(),
 });
 
 /** Response of get_findings; run_agent_on_pr extends it with `joined_existing_run`. */
@@ -32,9 +39,9 @@ export const RunResultSchema = z.object({
   repo: z.string(),
   pr: z.number(),
   run_id: z.string(),
-  agent: z.string().nullable(),
-  verdict: z.string().nullable().optional(),
-  score: z.number().nullable().optional(),
+  agent: orNull(z.string(), 'Agent name; null when the agent was deleted.'),
+  verdict: orNull(z.string(), 'Review verdict; null when none was saved.').optional(),
+  score: orNull(z.number(), 'Review score; null when none was saved.').optional(),
   summary: z.string().optional(),
   counts: z.object({ critical: z.number(), warning: z.number(), suggestion: z.number() }),
   total: z.number(),

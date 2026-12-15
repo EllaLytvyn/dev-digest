@@ -7,7 +7,7 @@ const RANK: Record<Severity, number> = { CRITICAL: 0, WARNING: 1, SUGGESTION: 2 
 
 export const LIMITS = {
   title: 200,
-  rationaleConcise: 350,
+  conciseText: 350,
   detailedText: 4000,
   agentDescription: 160,
   rule: 500,
@@ -69,7 +69,14 @@ export interface CompactFinding {
 
 export function compactFinding(f: FindingRecord, format: ResponseFormat = 'concise'): CompactFinding {
   const base = { severity: f.severity, title: clip(f.title, LIMITS.title), file: f.file, line: f.start_line };
-  if (format === 'concise') return { ...base, rationale: clip(f.rationale, LIMITS.rationaleConcise) };
+  if (format === 'concise') {
+    return {
+      ...base,
+      category: f.category,
+      rationale: clip(f.rationale, LIMITS.conciseText),
+      ...(f.suggestion ? { suggestion: clip(f.suggestion, LIMITS.conciseText) } : {}),
+    };
+  }
   return {
     ...base,
     rationale: clip(f.rationale, LIMITS.detailedText),

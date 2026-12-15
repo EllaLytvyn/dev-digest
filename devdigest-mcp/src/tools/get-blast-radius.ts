@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import type { ToolDeps } from '../api.js';
 import { resolvePull, resolveRepo } from '../http/resolve.js';
+import { orNull } from '../run-result.js';
 import { handle, prArg, prIdOf, READ_OPEN_WORLD, repoArg } from './common.js';
 
 const MAX_SYMBOLS = 10;
@@ -26,8 +27,8 @@ const OutputSchema = z.object({
   endpoints: z.array(z.string()),
   crons: z.array(z.string()),
   degraded: z.boolean(),
-  reason: z.string().nullable(),
-  indexed_sha: z.string().nullable(),
+  reason: orNull(z.string(), 'Why the index is missing or incomplete; null when it is complete.'),
+  indexed_sha: orNull(z.string(), 'Commit the caller lines belong to; null when not indexed.'),
   truncated: z.boolean(),
   hint: z.string().optional(),
 });
