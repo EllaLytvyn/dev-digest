@@ -30,7 +30,7 @@ Below the body, separated by a divider, `PriorPrs` is always rendered, independe
 
 ## Graph
 
-`layoutBlastGraph` (`BC/graph-layout.ts`) is a pure function (same input, same output) that returns nodes, edges, size and `shown` / `total` counts; `BlastGraph.tsx` only draws the SVG (`role="img"` with an `aria-label` of the counts, truncated labels with `<title>`, legend, horizontal scroll with `tabIndex={0}`). No links inside the SVG; the tree is the accessible alternative.
+`layoutBlastGraph` (`BC/graph-layout.ts`) is a pure function (same input, same output) that returns nodes, edges, size and `shown` / `total` counts; `BlastGraph.tsx` only draws the SVG (`role="img"` with an `aria-label` of the counts, truncated labels with `<title>`, legend). It shrinks to fit a narrow card down to `GRAPH_MIN_SCALE`, then scrolls horizontally (`tabIndex={0}`). No links inside the SVG; the tree is the accessible alternative.
 
 Three columns: changed symbol → caller → endpoint / cron. Only symbols with callers are drawn. A caller is one node per (file, name). Caller → endpoint/cron edges come only from `file_facts` of that caller's file, so the graph never invents an edge. The toggle (`aria-pressed`, default Tree) sits next to the counters and exists only when there is at least one caller. When the limits cut something, a note shows `shown` of `total`; `total.symbols` counts symbols with callers only.
 

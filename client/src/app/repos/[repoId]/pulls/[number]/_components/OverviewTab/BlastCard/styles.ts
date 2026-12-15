@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { GRAPH_MIN_SCALE } from "./constants";
 
 export const s = {
   column: { display: "flex", flexDirection: "column", minWidth: 0 } satisfies CSSProperties,
@@ -83,6 +84,14 @@ export const s = {
   toggle: { display: "inline-flex", gap: 2, padding: 2, border: "1px solid var(--border)", borderRadius: 8 } satisfies CSSProperties,
   graphWrap: { display: "flex", flexDirection: "column", gap: 10, minWidth: 0 } satisfies CSSProperties,
   graphScroll: { overflowX: "auto", maxWidth: "100%", maxHeight: 460, overflowY: "auto" } satisfies CSSProperties,
+  /** Shrinks with a narrow card so the endpoint column is not cut off; never grows past its natural size. */
+  graphSvg: (width: number): CSSProperties => ({
+    display: "block",
+    width: "100%",
+    maxWidth: width,
+    minWidth: Math.round(width * GRAPH_MIN_SCALE),
+    height: "auto",
+  }),
   legend: {
     listStyle: "none",
     margin: 0,

@@ -33,7 +33,7 @@ export function BlastGraph({ blast }: { blast: PrBlast }) {
   return (
     <div style={s.graphWrap}>
       <div style={s.graphScroll} tabIndex={0}>
-        <svg role="img" aria-label={label} width={layout.width} height={layout.height} style={{ display: "block" }}>
+        <svg role="img" aria-label={label} viewBox={`0 0 ${layout.width} ${layout.height}`} style={s.graphSvg(layout.width)}>
           <g fill="none" stroke="var(--border-strong)" strokeWidth={1.25} opacity={0.7}>
             {layout.edges.map((e) => (
               <path key={e.id} d={e.path} />

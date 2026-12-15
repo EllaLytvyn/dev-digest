@@ -21,5 +21,8 @@ export const REASON_KEYS = {
 /** Graph caps keep the SVG readable: 10 + 40 + 20 = at most 70 nodes. */
 export const GRAPH_LIMITS = { symbols: 10, callersPerSymbol: 4, leaves: 20 } as const;
 
-/** Graph geometry, px. Three columns = 456 px, so they fit the card at full page width without scrolling. */
+/** The graph shrinks to this share of its natural size to fit a narrow card; below that it scrolls. */
+export const GRAPH_MIN_SCALE = 0.85;
+
+/** Graph geometry, px. Three columns = 456 px, so they fit the card at full page width without scaling. */
 export const GRAPH_GEOMETRY = { nodeW: 128, nodeH: 28, rowGap: 10, colGap: 34, pad: 2, maxLabel: 17 } as const;
