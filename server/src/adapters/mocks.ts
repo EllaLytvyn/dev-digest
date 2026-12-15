@@ -32,6 +32,7 @@ import type {
   SecretsProvider,
   SecretKey,
 } from '@devdigest/shared';
+import type { PrHistoryReader, PrHistoryQuery, TouchingPr } from './github/pr-history.js';
 import { parseUnifiedDiff } from './git/diff-parser.js';
 import { assertSafeRef, assertSafeRelativePath } from './git/simple-git.js';
 
@@ -116,6 +117,16 @@ export class MockEmbedder implements Embedder {
   readonly dims = 1536;
   async embed(texts: string[]): Promise<number[][]> {
     return texts.map((_, i) => new Array(1536).fill(0).map((_, j) => (i + j) % 2));
+  }
+}
+
+// ---------- Mock PR history ----------
+export class MockPrHistoryReader implements PrHistoryReader {
+  public calls: { repo: RepoRef; q: PrHistoryQuery }[] = [];
+  constructor(private rows: TouchingPr[] = []) {}
+  async mergedPrsTouching(repo: RepoRef, q: PrHistoryQuery): Promise<TouchingPr[]> {
+    this.calls.push({ repo, q });
+    return this.rows;
   }
 }
 
