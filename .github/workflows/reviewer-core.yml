@@ -3,7 +3,9 @@
 # Tests are hermetic units (the LLM is stubbed). Uses npm (package-lock.json).
 #
 # server/src/vendor/shared/** is in the path filter because reviewer-core
-# aliases @devdigest/shared to it at type-check time.
+# aliases @devdigest/shared to it at type-check time. test/run.test.ts imports
+# the server's mocks (server/src/adapters/), which import simple-git, so the
+# server's dependencies are installed too and its manifest is in the filter.
 name: reviewer-core
 
 on:
@@ -12,11 +14,17 @@ on:
     paths:
       - 'reviewer-core/**'
       - 'server/src/vendor/shared/**'
+      - 'server/src/adapters/**'
+      - 'server/package.json'
+      - 'server/pnpm-lock.yaml'
       - '.github/workflows/reviewer-core.yml'
   pull_request:
     paths:
       - 'reviewer-core/**'
       - 'server/src/vendor/shared/**'
+      - 'server/src/adapters/**'
+      - 'server/package.json'
+      - 'server/pnpm-lock.yaml'
       - '.github/workflows/reviewer-core.yml'
 
 permissions:
@@ -36,11 +44,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: reviewer-core/package-lock.json
+
+      - name: Install server deps (simple-git for the server mocks in test/run.test.ts)
+        working-directory: server
+        run: pnpm install --frozen-lockfile
 
       - run: npm ci
 
