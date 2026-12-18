@@ -55,30 +55,84 @@ describe("BlastCard", () => {
   });
 });
 
-describe("BlastCard graph toggle", () => {
+describe("BlastCard graph window", () => {
   const view = () =>
     render(
       <NextIntlClientProvider locale="en" messages={{ blast }}>
         <BlastCard prId="p" repoId="r" repoFullName="o/r" />
       </NextIntlClientProvider>,
     );
+  const two: PrBlast = {
+    ...DATA,
+    changed_symbols: [
+      { name: "A", file: "src/a.ts", kind: "function" },
+      { name: "B", file: "src/b.ts", kind: "function" },
+    ],
+    downstream: [
+      { ...DATA.downstream[0]!, callers: [{ name: "x", file: "src/x.ts", line: 1 }] },
+      { ...DATA.downstream[0]!, symbol: "B", callers: [{ name: "y", file: "src/y.ts", line: 7 }] },
+    ],
+    file_facts: [
+      { file: "src/x.ts", endpoints: ["GET /x"], crons: [] },
+      { file: "src/y.ts", endpoints: [], crons: ["0 3 * * *"] },
+    ],
+  };
+  const node = (name: RegExp) => screen.getByLabelText(name);
 
-  it("switches between tree and graph", () => {
+  it("keeps the tree in the card and opens the graph in a window that Escape closes", () => {
     h.blast = { data: DATA };
     view();
-    const graphBtn = screen.getByRole("button", { name: "Graph" });
-    expect(graphBtn).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByRole("button", { name: "Tree" })).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(graphBtn);
-    expect(screen.getByRole("img", { name: /Blast radius graph/ })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /A\(\)/ })).not.toBeInTheDocument();
-    expect(graphBtn).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(screen.getByRole("button", { name: "Tree" }));
-    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    const open = screen.getByRole("button", { name: "Graph" });
+    expect(open).toHaveAttribute("aria-haspopup", "dialog");
+    open.focus();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    fireEvent.click(open);
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent("Blast radius graph");
+    expect(screen.getByRole("group", { name: /Blast radius graph: 1 symbols/ })).toBeInTheDocument();
+    // The tree stays behind the window.
     expect(screen.getByRole("button", { name: /A\(\)/ })).toBeInTheDocument();
+    // Focus moves into the window, onto the graph itself; no node is traced yet.
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    expect(document.querySelectorAll("[data-dim]")).toHaveLength(0);
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(open).toHaveFocus();
   });
 
-  it("has no toggle without callers and notes trimmed graphs", () => {
+  it("closes with the x button", () => {
+    h.blast = { data: DATA };
+    view();
+    fireEvent.click(screen.getByRole("button", { name: "Graph" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("hovering a symbol dims the other symbol's path; leaving restores everything", () => {
+    h.blast = { data: two };
+    view();
+    fireEvent.click(screen.getByRole("button", { name: "Graph" }));
+    expect(screen.getByText("1 ENDPOINT")).toBeInTheDocument();
+    fireEvent.mouseEnter(node(/^A\(\) \(function\)/));
+    expect(node(/^x — src\/x.ts:1/)).not.toHaveAttribute("data-dim");
+    expect(node(/^GET \/x/)).not.toHaveAttribute("data-dim");
+    expect(node(/^B\(\)/)).toHaveAttribute("data-dim", "true");
+    expect(node(/^y — /)).toHaveAttribute("data-dim", "true");
+    expect(node(/^0 3/)).toHaveAttribute("data-dim", "true");
+    fireEvent.mouseLeave(screen.getByRole("group", { name: /Blast radius graph/ }));
+    expect(document.querySelectorAll("[data-dim]")).toHaveLength(0);
+  });
+
+  it("keyboard focus traces the same way, from the cron back to its symbol", () => {
+    h.blast = { data: two };
+    view();
+    fireEvent.click(screen.getByRole("button", { name: "Graph" }));
+    fireEvent.focus(node(/^0 3/));
+    expect(node(/^B\(\)/)).not.toHaveAttribute("data-dim");
+    expect(node(/^A\(\)/)).toHaveAttribute("data-dim", "true");
+  });
+
+  it("has no graph button without callers and notes trimmed graphs", () => {
     h.blast = { data: { ...DATA, downstream: [{ ...DATA.downstream[0]!, callers: [], callers_total: 0 }] } };
     view();
     expect(screen.queryByRole("button", { name: "Graph" })).not.toBeInTheDocument();

@@ -1,5 +1,4 @@
 import type { CSSProperties } from "react";
-import { GRAPH_MIN_SCALE } from "./constants";
 
 export const s = {
   column: { display: "flex", flexDirection: "column", minWidth: 0 } satisfies CSSProperties,
@@ -81,29 +80,23 @@ export const s = {
   folded: { display: "flex", flexDirection: "column", gap: 6 } satisfies CSSProperties,
   foldedItem: { listStyle: "none" } satisfies CSSProperties,
   statsRow: { display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 } satisfies CSSProperties,
-  toggle: { display: "inline-flex", gap: 2, padding: 2, border: "1px solid var(--border)", borderRadius: 8 } satisfies CSSProperties,
-  graphWrap: { display: "flex", flexDirection: "column", gap: 10, minWidth: 0 } satisfies CSSProperties,
-  graphScroll: { overflowX: "auto", maxWidth: "100%", maxHeight: 460, overflowY: "auto" } satisfies CSSProperties,
-  /** Shrinks with a narrow card so the endpoint column is not cut off; never grows past its natural size. */
-  graphSvg: (width: number): CSSProperties => ({
-    display: "block",
-    width: "100%",
-    maxWidth: width,
-    minWidth: Math.round(width * GRAPH_MIN_SCALE),
-    height: "auto",
-  }),
+  graphWrap: { display: "flex", flexDirection: "column", gap: 14, padding: "20px 24px" } satisfies CSSProperties,
+  graphScroll: { overflow: "auto", outline: "none" } satisfies CSSProperties,
+  graphSvg: { display: "block", margin: "0 auto" } satisfies CSSProperties,
+  graphNode: { cursor: "default", outline: "none", transition: "opacity .15s" } satisfies CSSProperties,
+  graphEdge: { transition: "opacity .15s, stroke .15s" } satisfies CSSProperties,
   legend: {
     listStyle: "none",
     margin: 0,
     padding: 0,
     display: "flex",
     flexWrap: "wrap",
-    gap: "6px 16px",
+    gap: "6px 18px",
     fontSize: 12,
     color: "var(--text-muted)",
   } satisfies CSSProperties,
   legendItem: { display: "inline-flex", alignItems: "center", gap: 6 } satisfies CSSProperties,
-  legendDot: (color: string): CSSProperties => ({ width: 8, height: 8, borderRadius: "50%", background: color }),
+  legendSwatch: (color: string): CSSProperties => ({ width: 10, height: 10, borderRadius: 3, border: `1.5px solid ${color}` }),
   graphNote: { margin: 0, fontSize: 12, color: "var(--text-muted)" } satisfies CSSProperties,
   divider: { width: "100%", margin: 0, border: "none", borderTop: "1px solid var(--border)" } satisfies CSSProperties,
   history: { display: "flex", flexDirection: "column", gap: 10 } satisfies CSSProperties,

@@ -18,11 +18,14 @@ export const REASON_KEYS = {
   no_data: "no_data",
 } as const satisfies Record<BlastDegradedReason, string>;
 
-/** Graph caps keep the SVG readable: 10 + 40 + 20 = at most 70 nodes. */
-export const GRAPH_LIMITS = { symbols: 10, callersPerSymbol: 4, leaves: 20 } as const;
+/** Graph caps keep the window readable: 10 symbols + 30 callers + 24 endpoints and crons = at most 64 nodes. */
+export const GRAPH_LIMITS = { symbols: 10, callersPerSymbol: 10, callers: 30, leaves: 24 } as const;
 
-/** The graph shrinks to this share of its natural size to fit a narrow card; below that it scrolls. */
-export const GRAPH_MIN_SCALE = 0.85;
+/** Graph geometry, px. Four columns = 1152 px wide; the window scrolls on smaller screens. */
+export const GRAPH_GEOMETRY = { nodeW: 230, nodeH: 44, rowGap: 14, colGap: 72, pad: 8, header: 34, maxLabel: 27 } as const;
 
-/** Graph geometry, px. Three columns = 456 px, so they fit the card at full page width without scaling. */
-export const GRAPH_GEOMETRY = { nodeW: 128, nodeH: 28, rowGap: 10, colGap: 34, pad: 2, maxLabel: 17 } as const;
+/** Graph window width, px: the four columns plus the window padding. */
+export const GRAPH_DIALOG_WIDTH = 1220;
+
+/** Room left around the window on a narrow screen: the Modal's 28 px padding on both sides. */
+export const GRAPH_DIALOG_MARGIN = 56;

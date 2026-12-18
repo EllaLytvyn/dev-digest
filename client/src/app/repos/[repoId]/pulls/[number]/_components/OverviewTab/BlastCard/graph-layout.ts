@@ -4,12 +4,17 @@ import { GRAPH_GEOMETRY as G, GRAPH_LIMITS } from "./constants";
 
 export type GraphNodeKind = "symbol" | "caller" | "endpoint" | "cron";
 
+/** Column order, left to right. */
+export const GRAPH_COLUMNS: readonly GraphNodeKind[] = ["symbol", "caller", "endpoint", "cron"];
+
 export interface GraphNode {
   id: string;
   kind: GraphNodeKind;
   /** Possibly truncated text drawn in the box. */
   label: string;
-  /** Full text for the `<title>` tooltip. */
+  /** Second, muted line: `file:line` of a caller. */
+  sub?: string;
+  /** Full text for the tooltip and the accessible name. */
   title: string;
   x: number;
   y: number;
@@ -17,6 +22,8 @@ export interface GraphNode {
 
 export interface GraphEdge {
   id: string;
+  from: string;
+  to: string;
   /** SVG cubic curve. */
   path: string;
 }
@@ -27,9 +34,17 @@ export interface GraphCounts {
   leaves: number;
 }
 
+export interface GraphColumn {
+  kind: GraphNodeKind;
+  /** Nodes drawn in this column. */
+  count: number;
+  x: number;
+}
+
 export interface BlastGraphLayout {
   nodes: GraphNode[];
   edges: GraphEdge[];
+  columns: GraphColumn[];
   width: number;
   height: number;
   shown: GraphCounts;
@@ -39,7 +54,8 @@ export interface BlastGraphLayout {
 export type GraphLimits = typeof GRAPH_LIMITS;
 
 const STEP = G.nodeH + G.rowGap;
-const COL_X = [G.pad, G.pad + G.nodeW + G.colGap, G.pad + 2 * (G.nodeW + G.colGap)] as const;
+const TOP = G.pad + G.header;
+const colX = (kind: GraphNodeKind) => G.pad + GRAPH_COLUMNS.indexOf(kind) * (G.nodeW + G.colGap);
 
 function truncate(text: string): string {
   return text.length > G.maxLabel ? `${text.slice(0, G.maxLabel - 1)}…` : text;
@@ -53,7 +69,13 @@ function curve(fromX: number, fromY: number, toX: number, toY: number): string {
   return `M ${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${toX} ${y2}`;
 }
 
-/** Pure three-column layout: changed symbol → caller → endpoint / cron. Same input, same output. */
+const basename = (file: string) => file.slice(file.lastIndexOf("/") + 1);
+
+/**
+ * Pure four-column layout: changed symbol → caller → endpoint, and caller → cron.
+ * Only symbols with callers are drawn; caller → endpoint / cron edges come from the
+ * `file_facts` of that caller's file, so no edge is invented. Same input, same output.
+ */
 export function layoutBlastGraph(blast: PrBlast, limits: GraphLimits = GRAPH_LIMITS): BlastGraphLayout {
   const totals = blastTotals(blast);
   const withCallers = blast.downstream.filter((d) => d.callers_total > 0);
@@ -65,7 +87,7 @@ export function layoutBlastGraph(blast: PrBlast, limits: GraphLimits = GRAPH_LIM
   const facts = new Map(blast.file_facts.map((f) => [f.file, f]));
 
   // Callers: one node per (file, name), in first-seen order.
-  const callerIndex = new Map<string, { name: string; file: string; row: number }>();
+  const callers = new Map<string, { name: string; file: string; line: number; row: number }>();
   const links: Array<{ symbol: string; caller: string }> = [];
   const symbols = withCallers.slice(0, limits.symbols);
   for (const d of symbols) {
@@ -73,16 +95,19 @@ export function layoutBlastGraph(blast: PrBlast, limits: GraphLimits = GRAPH_LIM
     for (const c of d.callers.slice(0, limits.callersPerSymbol)) {
       const key = `${c.file}\u0000${c.name}`;
       if (seen.has(key)) continue;
+      if (!callers.has(key)) {
+        if (callers.size >= limits.callers) continue;
+        callers.set(key, { name: c.name, file: c.file, line: c.line, row: callers.size });
+      }
       seen.add(key);
-      if (!callerIndex.has(key)) callerIndex.set(key, { name: c.name, file: c.file, row: callerIndex.size });
       links.push({ symbol: d.symbol, caller: key });
     }
   }
 
-  // Leaves: endpoints and crons from the facts of the shown caller files only.
-  const leafIndex = new Map<string, { kind: "endpoint" | "cron"; text: string; row: number }>();
-  const leafLinks: Array<{ caller: string; leaf: string }> = [];
-  for (const [key, c] of callerIndex) {
+  // Leaves: endpoints and crons from the facts of the drawn caller files only.
+  const leaves = { endpoint: new Map<string, number>(), cron: new Map<string, number>() };
+  const leafLinks: Array<{ caller: string; leaf: string; kind: "endpoint" | "cron" }> = [];
+  for (const [key, c] of callers) {
     const f = facts.get(c.file);
     if (!f) continue;
     const found = [
@@ -90,58 +115,99 @@ export function layoutBlastGraph(blast: PrBlast, limits: GraphLimits = GRAPH_LIM
       ...f.crons.map((text) => ({ kind: "cron" as const, text })),
     ];
     for (const l of found) {
-      const id = `${l.kind}:${l.text}`;
-      if (!leafIndex.has(id)) {
-        if (leafIndex.size >= limits.leaves) continue;
-        leafIndex.set(id, { ...l, row: leafIndex.size });
+      const column = leaves[l.kind];
+      if (!column.has(l.text)) {
+        if (leaves.endpoint.size + leaves.cron.size >= limits.leaves) continue;
+        column.set(l.text, column.size);
       }
-      leafLinks.push({ caller: key, leaf: id });
+      leafLinks.push({ caller: key, leaf: l.text, kind: l.kind });
     }
   }
 
-  // The shorter of the two right columns is centred against the longer one.
-  const rows = Math.max(callerIndex.size, leafIndex.size);
-  const centred = (row: number, count: number) => (row + (rows - count) / 2) * STEP + G.pad;
-  const callerY = (key: string) => centred(callerIndex.get(key)?.row ?? 0, callerIndex.size);
-  const leafY = (id: string) => centred(leafIndex.get(id)?.row ?? 0, leafIndex.size);
-  const nodes: GraphNode[] = [];
+  // Each right-hand column is centred against the tallest one.
+  const rows = Math.max(callers.size, leaves.endpoint.size, leaves.cron.size, 1);
+  const centred = (row: number, count: number) => TOP + (row + (rows - count) / 2) * STEP;
+  const callerY = (key: string) => centred(callers.get(key)?.row ?? 0, callers.size);
+  const leafY = (kind: "endpoint" | "cron", text: string) =>
+    centred(leaves[kind].get(text) ?? 0, leaves[kind].size);
 
+  const nodes: GraphNode[] = [];
+  const symbolY = new Map<string, number>();
   let prevY = -Infinity;
-  const symbolPos = new Map<string, number>();
   for (const d of symbols) {
+    // A symbol sits level with the middle of its callers, never on top of the one above.
     const ys = links.filter((l) => l.symbol === d.symbol).map((l) => callerY(l.caller));
-    const mean = ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : G.pad;
-    const y = Math.max(mean, prevY + STEP);
+    const mean = ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : TOP;
+    const y = Math.max(mean, prevY + STEP, TOP);
     prevY = y;
-    symbolPos.set(d.symbol, y);
-    const label = symbolLabel(d.symbol, definedIn(blast, d.symbol).kind);
-    nodes.push({ id: `s:${d.symbol}`, kind: "symbol", label: truncate(label), title: label, x: COL_X[0], y });
+    symbolY.set(d.symbol, y);
+    const def = definedIn(blast, d.symbol);
+    const label = symbolLabel(d.symbol, def.kind);
+    const title = [label, def.kind && `(${def.kind})`, def.files && `— ${def.files}`].filter(Boolean).join(" ");
+    nodes.push({ id: `s:${d.symbol}`, kind: "symbol", label: truncate(label), title, x: colX("symbol"), y });
   }
-  for (const [key, c] of callerIndex) {
-    nodes.push({ id: `c:${key}`, kind: "caller", label: truncate(c.name), title: `${c.name} · ${c.file}`, x: COL_X[1], y: callerY(key) });
+  for (const [key, c] of callers) {
+    nodes.push({
+      id: `c:${key}`,
+      kind: "caller",
+      label: truncate(c.name),
+      sub: truncate(`${basename(c.file)}:${c.line}`),
+      title: `${c.name} — ${c.file}:${c.line}`,
+      x: colX("caller"),
+      y: callerY(key),
+    });
   }
-  for (const [id, l] of leafIndex) {
-    nodes.push({ id: `l:${id}`, kind: l.kind, label: truncate(l.text), title: l.text, x: COL_X[2], y: leafY(id) });
+  for (const kind of ["endpoint", "cron"] as const) {
+    for (const text of leaves[kind].keys()) {
+      nodes.push({ id: `${kind}:${text}`, kind, label: truncate(text), title: text, x: colX(kind), y: leafY(kind, text) });
+    }
   }
 
   const edges: GraphEdge[] = [
-    ...links.map((l) => ({
-      id: `s:${l.symbol}>c:${l.caller}`,
-      path: curve(COL_X[0], symbolPos.get(l.symbol) ?? G.pad, COL_X[1], callerY(l.caller)),
-    })),
-    ...leafLinks.map((l) => ({
-      id: `c:${l.caller}>l:${l.leaf}`,
-      path: curve(COL_X[1], callerY(l.caller), COL_X[2], leafY(l.leaf)),
-    })),
+    ...links.map((l) => {
+      const from = `s:${l.symbol}`;
+      const to = `c:${l.caller}`;
+      return { id: `${from}>${to}`, from, to, path: curve(colX("symbol"), symbolY.get(l.symbol) ?? TOP, colX("caller"), callerY(l.caller)) };
+    }),
+    ...leafLinks.map((l) => {
+      const from = `c:${l.caller}`;
+      const to = `${l.kind}:${l.leaf}`;
+      return { id: `${from}>${to}`, from, to, path: curve(colX("caller"), callerY(l.caller), colX(l.kind), leafY(l.kind, l.leaf)) };
+    }),
   ];
 
-  const bottom = nodes.reduce((m, n) => Math.max(m, n.y + G.nodeH), 0);
+  const bottom = nodes.reduce((m, n) => Math.max(m, n.y + G.nodeH), TOP);
   return {
     nodes,
     edges,
-    width: COL_X[2] + G.nodeW + G.pad,
+    columns: GRAPH_COLUMNS.map((kind) => ({ kind, count: nodes.filter((n) => n.kind === kind).length, x: colX(kind) })),
+    width: colX("cron") + G.nodeW + G.pad,
     height: bottom + G.pad,
-    shown: { symbols: symbols.length, links: links.length, leaves: leafIndex.size },
+    shown: { symbols: symbols.length, links: links.length, leaves: leaves.endpoint.size + leaves.cron.size },
     total,
   };
+}
+
+/**
+ * What a node touches: everything upstream of it plus everything downstream.
+ * Siblings are left out (hovering one caller does not light up the other callers of its symbol).
+ */
+export function traceNode(edges: readonly GraphEdge[], id: string): Set<string> {
+  const lit = new Set([id]);
+  const walk = (start: string, next: (e: GraphEdge) => [string, string]) => {
+    const queue = [start];
+    while (queue.length) {
+      const cur = queue.shift()!;
+      for (const e of edges) {
+        const [from, to] = next(e);
+        if (from === cur && !lit.has(to)) {
+          lit.add(to);
+          queue.push(to);
+        }
+      }
+    }
+  };
+  walk(id, (e) => [e.from, e.to]);
+  walk(id, (e) => [e.to, e.from]);
+  return lit;
 }

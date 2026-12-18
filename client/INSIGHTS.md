@@ -80,6 +80,9 @@ Offset it with `top: "var(--pr-header-h, 0px)"` instead of `top: 0` — `PrDetai
 ### 2026-12-11 — MonoLink without `href` is a `<button>`
 Do not put `MonoLink` inside a clickable `<button>` header: without `href` it renders its own `<button>`, React reports invalid nesting (Next dev shows "N Issues"), and vitest still passes because it is only a console error. Use a `<span className="mono">` there. Evidence: `src/vendor/ui/primitives/MonoLink.tsx:43`, `src/components/diff-viewer/FindingComment/FindingComment.tsx` (`fs.location`).
 
+### 2026-12-18 · A dialog must read its opener during render, not in an effect
+Capture `document.activeElement` in a `useState` initializer to restore focus on close: child effects run before the parent's, so an `autoFocus` child has already moved focus and the effect saw the dialog's own element. Evidence: `OverviewTab/BlastCard/BlastGraphDialog.tsx` (`opener`), test "opens the graph in a window that Escape closes".
+
 ## Session Notes
 <!-- ### YYYY-MM-DD — 2–3 sentence summary -->
 

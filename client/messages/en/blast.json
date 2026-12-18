@@ -45,9 +45,17 @@
     "truncated": "Showing {symbols} of {totalSymbols} symbols with callers, {links} of {totalLinks} caller links, {leaves} of {totalLeaves} endpoints and crons.",
     "legend": {
       "symbol": "Changed symbol",
-      "caller": "Callers",
-      "endpoint": "Endpoints affected",
-      "cron": "Crons"
+      "caller": "Caller",
+      "endpoint": "Endpoint",
+      "cron": "Cron / job"
+    },
+    "title": "Blast radius graph",
+    "hint": "Hover a node, or Tab to it, to trace what it touches.",
+    "column": {
+      "symbol": "{count, plural, one {# symbol} other {# symbols}}",
+      "caller": "{count, plural, one {# caller} other {# callers}}",
+      "endpoint": "{count, plural, one {# endpoint} other {# endpoints}}",
+      "cron": "{count, plural, one {# cron} other {# crons}}"
     }
   },
   "history": {

@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { Button, ErrorState, SectionLabel, Skeleton } from "@devdigest/ui";
 import type { PrBlast } from "@devdigest/shared";
 import { useBlast } from "@/lib/hooks/blast";
-import { BlastGraph } from "./BlastGraph";
+import { BlastGraphDialog } from "./BlastGraphDialog";
 import { BlastStats } from "./BlastStats";
 import { BlastTree } from "./BlastTree";
 import { IndexNotice } from "./IndexNotice";
@@ -50,7 +50,8 @@ interface BlastBodyProps extends BlastCardProps {
 
 function BlastBody({ blast, prId, repoId, repoFullName }: BlastBodyProps) {
   const t = useTranslations("blast");
-  const [view, setView] = React.useState<"tree" | "graph">("tree");
+  const [graphOpen, setGraphOpen] = React.useState(false);
+  const closeGraph = React.useCallback(() => setGraphOpen(false), []);
   const { reason } = blast;
   const notice = reason ? <IndexNotice reason={reason} repoId={repoId} prId={prId} /> : null;
 
@@ -87,15 +88,19 @@ function BlastBody({ blast, prId, repoId, repoFullName }: BlastBodyProps) {
       {notice}
       <div style={s.statsRow}>
         <BlastStats totals={totals} />
-        <div role="group" aria-label={t("view.label")} style={s.toggle}>
-          {(["tree", "graph"] as const).map((v) => (
-            <Button key={v} kind="tertiary" size="sm" active={view === v} aria-pressed={view === v} onClick={() => setView(v)}>
-              {t(`view.${v}`)}
-            </Button>
-          ))}
-        </div>
+        <Button
+          kind="secondary"
+          size="sm"
+          icon="Workflow"
+          aria-haspopup="dialog"
+          aria-expanded={graphOpen}
+          onClick={() => setGraphOpen(true)}
+        >
+          {t("view.graph")}
+        </Button>
       </div>
-      {view === "graph" ? <BlastGraph blast={blast} /> : <BlastTree blast={blast} repoFullName={repoFullName} />}
+      <BlastTree blast={blast} repoFullName={repoFullName} />
+      {graphOpen && <BlastGraphDialog blast={blast} onClose={closeGraph} />}
     </>
   );
 }
