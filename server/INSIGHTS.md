@@ -160,3 +160,6 @@ Added `server/src/modules/smart-diff/` (pure `classifyFile` + first-match-wins r
 ### 2026-12-02 · How to parallelize review runs in M7
 Unverified recommendation: keep execution in `RunExecutor` with a bounded `PQueue` and retry only transient LLM errors, rather than moving runs into `JobRunner`, whose whole-handler retry would re-call the LLM (double cost) and duplicate the run's own status/trace/cancel/reaper. Confirm when M7 is built. Evidence: `src/modules/reviews/run-executor.ts` (`executeRuns` loop), `src/platform/jobs.ts` (`JobRunner`), `docs/improvement-plan.md` (Рішення #8).
 
+
+### 2026-12-15 · Why can a review run hang past the 60 s LLM timeout?
+A run on `openrouter/deepseek/deepseek-v4-flash` stayed `running` for 15+ min with one open TLS connection, no log line after "prompt assembly" and no retry, although `OpenAIProvider` wraps each call in `withTimeout(…, 60_000)` inside `withRetry`; it ended only via `POST /runs/:id/cancel`, and the same review then finished in 94 s. Unverified cause: the review path may not go through `withTimeout`, or the timeout does not release the pending request. Evidence: run `499a8c59…` (cancelled), `src/adapters/llm/openai.ts` (`completeStructured`, `DEFAULT_TIMEOUT`), `src/platform/resilience.ts` (`withRetry`).

@@ -30,6 +30,7 @@ If a test wouldn't catch a class of regression we care about, we don't write it.
 | server-unit | `server/` | unit (hermetic) | vitest | `server-unit.yml` | no |
 | server-integration | `server/` | integration (real Postgres) | vitest | `server-integration.yml` | **yes** |
 | reviewer-core | `reviewer-core/` | unit (engine) | vitest | `reviewer-core.yml` | no |
+| devdigest-mcp | `devdigest-mcp/` | unit + in-memory MCP + stdio smoke | vitest | `devdigest-mcp.yml` | no |
 | e2e web | `e2e/` | browser e2e (deterministic) | agent-browser + `run.ts` | `e2e-web.yml` | yes (stack) |
 
 ## What each suite covers
@@ -52,6 +53,14 @@ Docker is unavailable.
 **reviewer-core** — the pure engine: `toReview` selection, prompt construction,
 and a `run` with a stubbed model → grounded findings. No DB / GitHub / FS.
 
+**devdigest-mcp** — the local MCP server for Claude Code. Each tool runs over an
+in-memory MCP client against a fake `fetch` (no API, no network, no keys): id
+resolution, paging, run states, the single-POST rule of `run_agent_on_pr` and its
+polling (fake timers). `server.test.ts` pins names, descriptions, annotations and the
+context budget; `stdio.test.ts` spawns the process with the command from `.mcp.json`;
+`boundaries.test.ts` enforces the import rules. Needs `server/node_modules`:
+`@devdigest/shared` resolves Zod 3 from there.
+
 **e2e web** — see `e2e/README.md`. Deterministic agent-browser flows over the
 main journeys (boot → PR list → PR detail; agents) against a real seeded stack.
 No `chat`, no model key.
@@ -62,6 +71,7 @@ No `chat`, no model key.
 # per package
 cd client        && pnpm test           # + pnpm typecheck
 cd reviewer-core && npm test
+cd devdigest-mcp && npm test           # + npm run typecheck; needs server deps installed
 
 # server — the unit/integration split (see note below)
 cd server && pnpm exec vitest run --exclude '**/*.it.test.ts'   # unit, no Docker
@@ -90,6 +100,8 @@ cd e2e && npm install && npm test
   only `--url` / `--text` / `find` locators — never the AI `chat` command.
 - **CI is path-filtered per package.** Cross-package source aliases are encoded
   in each workflow's `paths:` (e.g. `reviewer-core/**` triggers `server-unit`
-  because the server type-checks against `../reviewer-core/src`).
+  because the server type-checks against `../reviewer-core/src`;
+  `server/src/vendor/shared/**` triggers `devdigest-mcp`, which parses API responses
+  with those contracts).
 - **`server/clones/**` is runtime data** (git-ignored) and never collected by
   any suite.

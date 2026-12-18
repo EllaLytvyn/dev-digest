@@ -1,0 +1,47 @@
+# devdigest-mcp
+
+A local stdio MCP server for Claude Code. It is a thin HTTP client over the DevDigest API: it holds no state, runs no reviews itself and talks only to a loopback API.
+
+## Setup
+
+1. Start the API from the repository root: `./scripts/dev.sh` (add `--no-client` for the API only). It also installs this package's dependencies.
+2. Open the repository in Claude Code. The root `.mcp.json` registers the server as `devdigest`; approve it when asked. Check with `claude mcp list`.
+
+The server starts even when the API is down. Tools then answer with an error that says to run `./scripts/dev.sh`.
+
+## Environment
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `DEVDIGEST_API_URL` | `http://127.0.0.1:3001` | API origin. Must be `http`, a loopback host, with no credentials, path or query. |
+| `DEVDIGEST_RUN_WAIT_SECONDS` | `180` | How long `run_agent_on_pr` waits for a run (0 to 600) before returning `status: "running"`. |
+
+No secrets are used or needed. A bad value stops the server with exit code 1 and a line on stderr.
+
+## Tools
+
+| Tool | Use it to | Cost |
+|---|---|---|
+| `list_agents` | list review agents (id, name, description, model, enabled) | free |
+| `run_agent_on_pr` | run one agent on a pull request and get verdict and findings | **paid model run** |
+| `get_findings` | read findings of a review that already ran (`agent`, `run_id`, `min_severity`, `limit`, `offset`) | free |
+| `get_conventions` | read the accepted coding conventions of a repository | free |
+| `get_blast_radius` | see symbols, callers, endpoints and crons a pull request affects | free |
+
+`repo` is `owner/name` (a short name works when unique); `pr` is the GitHub pull request number. `run_agent_on_pr` is never retried automatically. If it is still running when the wait ends, read the result later with `get_findings` and the returned `run_id`.
+
+Text inside results comes from repositories and is untrusted data.
+
+## Checking it
+
+- Inspector: `npm run inspect`, then list the tools and call `list_agents`.
+- Claude Code: ask "list the DevDigest agents".
+- Tests: `npm test` and `npm run typecheck`. They need `server/node_modules` (the shared contracts resolve Zod 3 from there).
+
+## Common errors
+
+| Message starts with | Cause and fix |
+|---|---|
+| `DevDigest API is not reachable` | The API is not running. Run `./scripts/dev.sh`. |
+| `DEVDIGEST_API_URL must look like` | Fix the URL in `.mcp.json` or the environment. |
+| Server fails to start in Claude Code | Dependencies missing: run `npm ci` in `devdigest-mcp/`. |

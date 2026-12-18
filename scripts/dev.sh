@@ -78,6 +78,8 @@ install_if_needed server
 # reviewer-core's RAW source is imported by the API at runtime (tsconfig alias);
 # without its deps the API crashes at boot with ERR_MODULE_NOT_FOUND. It uses npm.
 [ -d reviewer-core/node_modules ] || { log "installing deps in reviewer-core"; (cd reviewer-core && npm ci); }
+# MCP server for Claude Code (.mcp.json); optional, so a failed install only warns.
+[ -d devdigest-mcp/node_modules ] || { log "installing deps in devdigest-mcp"; (cd devdigest-mcp && npm ci) || warn "devdigest-mcp deps not installed — its MCP tools will be unavailable"; }
 
 # --- migrate + seed ----------------------------------------------------------
 log "applying migrations"

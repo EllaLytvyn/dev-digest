@@ -37,8 +37,8 @@ One reviewer subagent per bucket. A bucket over ~1500 changed lines is split by 
 |--------|-------|
 | `ui` | `client/**` except tests |
 | `ui-tests` | `client/**/*.test.ts(x)` |
-| `backend` | `server/**`, `reviewer-core/**` except tests |
-| `backend-tests` | `server/**/*.test.ts`, `reviewer-core/**/*.test.ts` (incl. `*.it.test.ts`) |
+| `backend` | `server/**`, `reviewer-core/**`, `devdigest-mcp/**` except tests |
+| `backend-tests` | `server/**/*.test.ts`, `reviewer-core/**/*.test.ts`, `devdigest-mcp/**/*.test.ts` (incl. `*.it.test.ts`) |
 | `e2e` | `e2e/**` |
 | `infra` | everything else reviewable: root `scripts/`, `.github/**`, root config |
 

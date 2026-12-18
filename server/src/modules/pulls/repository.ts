@@ -38,6 +38,20 @@ export class PullsRepository {
     return pr;
   }
 
+  async getPullByNumber(workspaceId: string, repoId: string, number: number): Promise<PullRow | undefined> {
+    const [pr] = await this.db
+      .select()
+      .from(t.pullRequests)
+      .where(
+        and(
+          eq(t.pullRequests.workspaceId, workspaceId),
+          eq(t.pullRequests.repoId, repoId),
+          eq(t.pullRequests.number, number),
+        ),
+      );
+    return pr;
+  }
+
   async listByRepo(repoId: string): Promise<PullRow[]> {
     return this.db.select().from(t.pullRequests).where(eq(t.pullRequests.repoId, repoId));
   }

@@ -1,0 +1,57 @@
+# devdigest-mcp suite — local stdio MCP server (@devdigest/mcp), a thin HTTP client over the API.
+# Uses npm (package-lock.json). @devdigest/shared resolves Zod 3 from server/node_modules,
+# so the server's deps are installed first (pnpm, as server-unit.yml does).
+name: devdigest-mcp
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'devdigest-mcp/**'
+      - 'server/src/vendor/shared/**'
+      - '.mcp.json'
+      - '.github/workflows/devdigest-mcp.yml'
+  pull_request:
+    paths:
+      - 'devdigest-mcp/**'
+      - 'server/src/vendor/shared/**'
+      - '.mcp.json'
+      - '.github/workflows/devdigest-mcp.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: devdigest-mcp-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: devdigest-mcp/package-lock.json
+
+      - name: Install server deps (Zod 3 for @devdigest/shared)
+        working-directory: server
+        run: pnpm install --frozen-lockfile
+
+      - name: Install devdigest-mcp deps
+        working-directory: devdigest-mcp
+        run: npm ci
+
+      - working-directory: devdigest-mcp
+        run: npm run typecheck
+
+      - working-directory: devdigest-mcp
+        run: npm test

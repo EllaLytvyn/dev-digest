@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "devdigest": {
+      "type": "stdio",
+      "command": "bash",
+      "args": ["-c", "cd \"$CLAUDE_PROJECT_DIR/devdigest-mcp\" && exec node_modules/.bin/tsx src/index.ts"],
+      "env": { "DEVDIGEST_API_URL": "http://127.0.0.1:3001" }
+    }
+  }
+}

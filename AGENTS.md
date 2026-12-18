@@ -15,7 +15,7 @@ After a meaningful session, run `/engineering-insights` to update the module's I
 - NOT a monorepo workspace — each package has its own package.json/lockfile; run `pnpm install`
   per package. Cross-package code is shared via tsconfig path aliases.
 - Use pnpm 10 (pnpm 12 fails on ignored build scripts) in `server/` and `client/`.
-  `reviewer-core/` and `e2e/` use **npm** (`package-lock.json`, `npm ci`) — CI relies on that.
+  `reviewer-core/`, `e2e/` and `devdigest-mcp/` use **npm** (`package-lock.json`, `npm ci`) — CI relies on that.
 - `@devdigest/shared` is two copies (`server/` + `client/src/vendor/shared`); edit both identically.
   They already drift (`diff -rq server/src/vendor/shared client/src/vendor/shared`) — reconciling
   them is a coordinated contract change, not a drive-by fix.
@@ -32,7 +32,7 @@ After a meaningful session, run `/engineering-insights` to update the module's I
 ## Use when
 - Stack, commands, architecture, how to run → read `README.md`
 - Working inside a package → read that package's AGENTS.md: `server/AGENTS.md`,
-  `client/AGENTS.md`, `reviewer-core/AGENTS.md`, `e2e/AGENTS.md`
+  `client/AGENTS.md`, `reviewer-core/AGENTS.md`, `e2e/AGENTS.md`, `devdigest-mcp/AGENTS.md`
 - Tests or CI → read `TESTING.md`
 - Agent prompt templates, model choice → read `docs/agent-prompts/`
 - Zod schemas / contracts anywhere → invoke skill `zod`

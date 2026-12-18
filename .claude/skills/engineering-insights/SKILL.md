@@ -1,6 +1,6 @@
 ---
 name: engineering-insights
-description: Captures non-obvious engineering lessons into the INSIGHTS.md of the module being worked on (server, server/src/modules/repo-intel, client, reviewer-core, e2e). Use proactively during a session right after a confirmed fix, a user correction, a dead end, a library/tool quirk, a non-default convention or an unresolved question; at the end of a meaningful session as a wrap-up; and for a periodic review. Triggers on "/engineering-insights", "/engineering-insights review", "запиши інсайт", "що ми дізнались", "wrap up", "retro", "remember this lesson".
+description: Captures non-obvious engineering lessons into the INSIGHTS.md of the module being worked on (server, server/src/modules/repo-intel, client, reviewer-core, e2e, devdigest-mcp). Use proactively during a session right after a confirmed fix, a user correction, a dead end, a library/tool quirk, a non-default convention or an unresolved question; at the end of a meaningful session as a wrap-up; and for a periodic review. Triggers on "/engineering-insights", "/engineering-insights review", "запиши інсайт", "що ми дізнались", "wrap up", "retro", "remember this lesson".
 ---
 
 # engineering-insights
@@ -43,6 +43,7 @@ At the end of a substantial session also append one `Session Notes` entry (2–3
 | repo-intel (`server/src/modules/repo-intel/**`) | `server/src/modules/repo-intel/INSIGHTS.md` |
 | reviewer-core (`@devdigest/reviewer-core`) | `reviewer-core/INSIGHTS.md` |
 | e2e (`@devdigest/e2e`) | `e2e/INSIGHTS.md` |
+| devdigest-mcp (`@devdigest/mcp`) | `devdigest-mcp/INSIGHTS.md` |
 | spans several packages | write the part relevant to each, to each file |
 | pure root config / CI only | usually not a module insight — skip it |
 

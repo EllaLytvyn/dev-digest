@@ -66,7 +66,7 @@ Each module owns its routes (`modules/<name>/routes.ts`). Grouped by domain:
 flowchart TB
   subgraph Repos_PRs["Repos & PRs"]
     repos["repos<br/>/repos"]
-    pulls["pulls<br/>/pulls/:id · /pulls/:id/comments"]
+    pulls["pulls<br/>/repos/:id/pulls · /repos/:id/pulls/:number · /pulls/:id · /pulls/:id/comments"]
     polling["polling<br/>/repos/:id/poll"]
   end
   subgraph Review["Review & runs"]
@@ -87,6 +87,12 @@ flowchart TB
   end
   HEALTH["/health (liveness) · /health/ready (DB ping → 200/503)"]
 ```
+
+<!-- updated from: server/src/modules/pulls/routes.ts, server/src/modules/pulls/service.ts -->
+`GET /repos/:id/pulls/:number` returns one PR (`PrMeta`) by its GitHub number,
+read from the local DB only — it never calls GitHub. `404` if the repo or the PR
+is not in this workspace; `422` for an invalid uuid or number (the number must be
+a positive integer within Postgres int4).
 
 ## Environment
 
