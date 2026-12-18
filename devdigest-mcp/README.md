@@ -24,13 +24,13 @@ No secrets are used or needed. A bad value stops the server with exit code 1 and
 |---|---|---|
 | `list_agents` | list review agents (id, name, description, model, enabled) | free |
 | `run_agent_on_pr` | run one agent on a pull request and get verdict and findings | **paid model run** |
-| `get_findings` | read findings of a review that already ran (`agent`, `run_id`, `min_severity`, `limit`, `offset`) | free |
+| `get_findings` | read findings of a review that already ran (only `pr` is required; `repo` and `agent` narrow it down) | free |
 | `get_conventions` | read the accepted coding conventions of a repository | free |
 | `get_blast_radius` | see symbols, callers, endpoints and crons a pull request affects | free |
 
-`repo` is `owner/name` (a short name works when unique); `pr` is the GitHub pull request number. `run_agent_on_pr` is never retried automatically. If it is still running when the wait ends, read the result later with `get_findings` and the returned `run_id`. While it waits it sends progress notifications every 3 s to clients that ask for them.
+`repo` is `owner/name` (a short name works when unique); `pr` is the GitHub pull request number. `run_agent_on_pr` is never retried automatically. If it is still running when the wait ends, read the result later with `get_findings`. While it waits it sends progress notifications every 3 s to clients that ask for them.
 
-Each finding has `severity`, `category`, `title`, `file`, `line`, `rationale` and, when the agent gave one, `suggestion`.
+Each finding has `severity`, `category`, `title`, `file`, `line`, `rationale` and, when the agent gave one, `suggestion`. The worst come first, at most 30 (the rest are in the web app). When the latest run failed, `get_findings` returns the previous finished one and says so in `hint`.
 
 `get_blast_radius` returns the same numbers as the Blast radius card on the PR page:
 

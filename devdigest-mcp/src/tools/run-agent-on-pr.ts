@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { ToolDeps } from '../api.js';
 import { ApiError, ToolError } from '../errors.js';
 import { resolveAgent, resolvePull, resolveRepo } from '../http/resolve.js';
-import { loadRunResult, RunAgentResultSchema, type RunAgentResult, type RunRef } from '../run-result.js';
+import { loadRunResult, readCall, RunAgentResultSchema, type RunAgentResult, type RunRef } from '../run-result.js';
 import type { Logger } from '../log.js';
 import { handle, PAID_RUN, prArg, repoArg } from './common.js';
 
@@ -11,7 +11,7 @@ export const POLL_INTERVAL_MS = 3000;
 const MAX_READ_FAILURES = 3;
 
 const DESCRIPTION =
-  'Start a new paid DevDigest review of a pull request with one agent, wait for it and return its verdict and findings. Call it only when the user asks for a new review. If it is still running when the wait ends, returns status "running" and a run_id to read with get_findings.';
+  'Start a new paid DevDigest review of a pull request with one agent, wait for it and return its verdict and findings. Call it only when the user asks for a new review. If it is still running when the wait ends, returns status "running": read the result later with get_findings.';
 
 const InputSchema = z.object({
   repo: repoArg,
@@ -42,7 +42,6 @@ function progressBeat(ctx: ServerContext, totalMs: number, log: Logger): Beat {
   };
 }
 
-const q = (s: string): string => JSON.stringify(s);
 const sentence = (s: string): string => (/[.!?]$/.test(s.trim()) ? s.trim() : `${s.trim()}.`);
 
 /** Resolves after `ms`, or early when the client aborts. Global `setTimeout`, so fake timers drive it. */
@@ -74,10 +73,9 @@ function runningResult(ref: RunRef, runId: string, agent: string, joined: boolea
     counts: { critical: 0, warning: 0, suggestion: 0 },
     total: 0,
     returned: 0,
-    offset: 0,
     hidden_dismissed: 0,
     findings: [],
-    hint: `Run ${runId} is still running. When it is done, call get_findings with repo ${q(ref.repo)}, pr ${ref.pr}, run_id ${q(runId)}.`,
+    hint: `Run ${runId} is still running. When it is done, call ${readCall(ref, agent)}.`,
     joined_existing_run: joined,
   };
 }
@@ -156,7 +154,7 @@ async function runAgentOnPr(deps: ToolDeps, args: RunArgs, signal: AbortSignal, 
       failures += 1;
       if (failures >= MAX_READ_FAILURES) {
         throw new ToolError(
-          `Lost contact with DevDigest while waiting for run ${runId}: ${sentence(err.message)} The run may still be going. Do not start it again; call get_findings with repo ${q(ref.repo)}, pr ${ref.pr}, run_id ${q(runId)}.`,
+          `Lost contact with DevDigest while waiting for run ${runId}: ${sentence(err.message)} The run may still be going. Do not start it again; call ${readCall(ref, agent.name)}.`,
         );
       }
     }

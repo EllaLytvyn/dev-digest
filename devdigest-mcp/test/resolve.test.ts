@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ToolError } from '../src/errors.js';
 import { createApiClient } from '../src/http/client.js';
-import { resolveAgent, resolvePull, resolveRepo } from '../src/http/resolve.js';
-import { agent, fakeFetch, prMeta, repo, type FakeRoutes } from './helpers/fake-api.js';
+import { resolveAgent, resolvePull, resolveRepo, resolveReviewedRepo } from '../src/http/resolve.js';
+import { agent, fakeFetch, prMeta, repo, runSummary, type FakeRoutes } from './helpers/fake-api.js';
 
 const config = { apiUrl: 'http://127.0.0.1:3001' };
 
@@ -46,6 +46,31 @@ describe('resolveRepo', () => {
     expect(await message(resolveRepo(api, 'nope'))).toBe(
       'Repository "nope" is not in DevDigest. Available: acme/shop, acme/blog, zed/shop. Add it in the web app.',
     );
+  });
+});
+
+describe('resolveReviewedRepo', () => {
+  const repos = [repo(), repo({ id: 'repo-2', name: 'blog', full_name: 'acme/blog' })];
+  /** `stored`: repo id → PR id; `reviewed`: PR ids with runs. */
+  const fake = (stored: Record<string, string>, reviewed: string[] = []) => ({
+    listRepos: async () => repos,
+    findPull: async (repoId: string) => (stored[repoId] ? prMeta({ id: stored[repoId] }) : null),
+    listRuns: async (prId: string) => (reviewed.includes(prId) ? [runSummary()] : []),
+  });
+
+  it('takes the only repository that stores the PR', async () => {
+    expect((await resolveReviewedRepo(fake({ 'repo-2': 'b' }), 7)).full_name).toBe('acme/blog');
+  });
+
+  it('prefers the one with review runs when the number repeats', async () => {
+    expect((await resolveReviewedRepo(fake({ 'repo-1': 'a', 'repo-2': 'b' }, ['b']), 7)).full_name).toBe('acme/blog');
+  });
+
+  it('asks for repo when it is ambiguous or unknown', async () => {
+    const both = { 'repo-1': 'a', 'repo-2': 'b' };
+    await expect(resolveReviewedRepo(fake(both, ['a', 'b']), 7)).rejects.toThrow('several repositories: acme/shop, acme/blog. Pass repo.');
+    await expect(resolveReviewedRepo(fake(both), 7)).rejects.toThrow('Pass repo.');
+    await expect(resolveReviewedRepo(fake({}), 7)).rejects.toThrow('PR 7 is not stored in DevDigest. Pass repo as owner/name');
   });
 });
 

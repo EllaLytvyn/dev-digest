@@ -2,7 +2,7 @@ import { Severity, type RunSummary } from '@devdigest/shared';
 import { z } from 'zod';
 import type { DevDigestApi } from './api.js';
 import { ToolError } from './errors.js';
-import { clip, compactFinding, severityRank, sortFindings, type ResponseFormat } from './format.js';
+import { clip, compactFinding, sortFindings } from './format.js';
 
 /**
  * A required-but-nullable output field, listed as `anyOf: [{type}, {type: "null"}]`. Without the
@@ -11,26 +11,20 @@ import { clip, compactFinding, severityRank, sortFindings, type ResponseFormat }
 export const orNull = <T extends z.ZodType>(type: T, description: string) =>
   z.union([type.describe(description), z.null()]);
 
-export const DEFAULT_LIMIT = 10;
-export const MAX_LIMIT = 50;
+/** Keeps the answer inside the client's output budget; the worst findings come first. */
+export const MAX_FINDINGS = 30;
 const MAX_SUMMARY = 600;
 const MAX_RUN_ERROR = 300;
 
-// `Severity` is a Zod 3 enum from shared; only its plain `options` array crosses into Zod 4.
-export const SeveritySchema = z.enum(Severity.options);
-
 export const FindingSchema = z.object({
-  severity: SeveritySchema,
+  // `Severity` is a Zod 3 enum from shared; only its plain `options` array crosses into Zod 4.
+  severity: z.enum(Severity.options),
+  category: z.string(),
   title: z.string(),
   file: z.string(),
   line: z.number(),
   rationale: z.string(),
-  category: z.string().optional(),
-  // detailed format only
-  id: z.string().optional(),
-  confidence: z.number().optional(),
-  end_line: z.number().optional(),
-  suggestion: orNull(z.string(), 'Proposed fix; null when there is none.').optional(),
+  suggestion: z.string().optional(),
 });
 
 /** Response of get_findings; run_agent_on_pr extends it with `joined_existing_run`. */
@@ -46,7 +40,6 @@ export const RunResultSchema = z.object({
   counts: z.object({ critical: z.number(), warning: z.number(), suggestion: z.number() }),
   total: z.number(),
   returned: z.number(),
-  offset: z.number(),
   hidden_dismissed: z.number(),
   findings: z.array(FindingSchema),
   hint: z.string().optional(),
@@ -63,17 +56,11 @@ export interface RunRef {
   prId: string;
 }
 
-export interface RunResultOptions {
-  minSeverity?: Severity;
-  limit?: number;
-  offset?: number;
-  format?: ResponseFormat;
-}
-
 const q = (s: string): string => JSON.stringify(s);
 
-function readCall(ref: RunRef, runId: string, extra = ''): string {
-  return `get_findings with repo ${q(ref.repo)}, pr ${ref.pr}, run_id ${q(runId)}${extra}`;
+/** The get_findings call that reads the latest run of this agent. */
+export function readCall(ref: RunRef, agent: string | null): string {
+  return `get_findings with pr ${ref.pr}, repo ${q(ref.repo)}${agent ? `, agent ${q(agent)}` : ''}`;
 }
 
 /** What to do about a run: the `done` result, a `running` result, or a ToolError. */
@@ -81,10 +68,8 @@ export async function loadRunResult(
   api: Pick<DevDigestApi, 'listReviews'>,
   ref: RunRef,
   run: RunSummary,
-  opts: RunResultOptions = {},
 ): Promise<RunResult> {
-  const offset = opts.offset ?? 0;
-  const base = { repo: ref.repo, pr: ref.pr, run_id: run.run_id, agent: run.agent_name ?? null, offset };
+  const base = { repo: ref.repo, pr: ref.pr, run_id: run.run_id, agent: run.agent_name ?? null };
   const noCounts = { critical: 0, warning: 0, suggestion: 0 };
 
   if (run.status === 'failed') {
@@ -105,7 +90,7 @@ export async function loadRunResult(
       returned: 0,
       hidden_dismissed: 0,
       findings: [],
-      hint: `Run ${run.run_id} is still running. When it is done, call ${readCall(ref, run.run_id)}.`,
+      hint: `Run ${run.run_id} is still running. When it is done, call ${readCall(ref, base.agent)}.`,
     };
   }
 
@@ -130,17 +115,11 @@ export async function loadRunResult(
     warning: live.filter((f) => f.severity === 'WARNING').length,
     suggestion: live.filter((f) => f.severity === 'SUGGESTION').length,
   };
-  const min = opts.minSeverity;
-  const shown = sortFindings(min ? live.filter((f) => severityRank(f.severity) <= severityRank(min)) : live);
-  const limit = opts.limit ?? DEFAULT_LIMIT;
-  const page = shown.slice(offset, offset + limit).map((f) => compactFinding(f, opts.format));
-
-  let hint: string | undefined;
-  if (offset > 0 && page.length === 0) {
-    hint = `Offset ${offset} is beyond the ${shown.length} findings. Call ${readCall(ref, run.run_id, ', offset 0')}.`;
-  } else if (offset + page.length < shown.length) {
-    hint = `${shown.length - offset - page.length} more findings. Call ${readCall(ref, run.run_id, `, offset ${offset + page.length}`)}.`;
-  }
+  const findings = sortFindings(live).slice(0, MAX_FINDINGS).map(compactFinding);
+  const hint =
+    findings.length < live.length
+      ? `Showing the ${findings.length} most severe of ${live.length} findings. The rest are on the PR page in DevDigest.`
+      : undefined;
 
   return {
     ...base,
@@ -149,10 +128,10 @@ export async function loadRunResult(
     score: review.score,
     ...(review.summary ? { summary: clip(review.summary, MAX_SUMMARY) } : {}),
     counts,
-    total: shown.length,
-    returned: page.length,
+    total: live.length,
+    returned: findings.length,
     hidden_dismissed: review.findings.length - live.length,
-    findings: page,
+    findings,
     ...(hint ? { hint } : {}),
   };
 }

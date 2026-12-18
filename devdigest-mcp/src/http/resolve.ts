@@ -26,6 +26,34 @@ export async function resolveRepo(api: Pick<DevDigestApi, 'listRepos'>, input: s
 }
 
 /**
+ * The repository a reviewed PR belongs to, when the caller gave only a number. DB lookups only.
+ * A number may exist in several repositories; the one with review runs wins.
+ */
+export async function resolveReviewedRepo(
+  api: Pick<DevDigestApi, 'listRepos' | 'findPull' | 'listRuns'>,
+  number: number,
+): Promise<Repo> {
+  const repos = await api.listRepos();
+  const pulls = await Promise.all(repos.map((r) => api.findPull(r.id, number)));
+  const stored = repos.flatMap((repo, i) => {
+    const prId = pulls[i]?.id;
+    return prId ? [{ repo, prId }] : [];
+  });
+  if (stored.length === 0) {
+    throw new ToolError(
+      `PR ${number} is not stored in DevDigest. Pass repo as owner/name to look it up on GitHub. Available: ${listNames(repos.map((r) => r.full_name))}.`,
+    );
+  }
+  if (stored.length === 1) return (stored[0] as { repo: Repo }).repo;
+
+  const runs = await Promise.all(stored.map((s) => api.listRuns(s.prId)));
+  const reviewed = stored.filter((_, i) => (runs[i]?.length ?? 0) > 0);
+  if (reviewed.length === 1) return (reviewed[0] as { repo: Repo }).repo;
+  const names = (reviewed.length > 0 ? reviewed : stored).map((s) => s.repo.full_name);
+  throw new ToolError(`PR ${number} exists in several repositories: ${listNames(names)}. Pass repo.`);
+}
+
+/**
  * PR by number: the DB-only lookup first; when it finds nothing (or the API predates the
  * route) one GitHub-backed list is searched, which also syncs the PR into the DB.
  */

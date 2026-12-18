@@ -7,8 +7,7 @@ const RANK: Record<Severity, number> = { CRITICAL: 0, WARNING: 1, SUGGESTION: 2 
 
 export const LIMITS = {
   title: 200,
-  conciseText: 350,
-  detailedText: 4000,
+  findingText: 1000,
   agentDescription: 160,
   rule: 500,
 } as const;
@@ -38,7 +37,7 @@ export function severityRank(severity: Severity): number {
   return RANK[severity];
 }
 
-/** Total order: severity, file, start line, id. The API gives no order, so pages need one. */
+/** Total order: severity, file, start line, id. The API gives no order. */
 export function sortFindings<T extends Pick<FindingRecord, 'severity' | 'file' | 'start_line' | 'id'>>(
   findings: readonly T[],
 ): T[] {
@@ -52,39 +51,25 @@ export function sortFindings<T extends Pick<FindingRecord, 'severity' | 'file' |
   );
 }
 
-export type ResponseFormat = 'concise' | 'detailed';
-
 export interface CompactFinding {
   severity: Severity;
+  category: string;
   title: string;
   file: string;
   line: number;
   rationale: string;
-  id?: string;
-  category?: string;
-  confidence?: number;
-  end_line?: number;
-  suggestion?: string | null;
+  suggestion?: string;
 }
 
-export function compactFinding(f: FindingRecord, format: ResponseFormat = 'concise'): CompactFinding {
-  const base = { severity: f.severity, title: clip(f.title, LIMITS.title), file: f.file, line: f.start_line };
-  if (format === 'concise') {
-    return {
-      ...base,
-      category: f.category,
-      rationale: clip(f.rationale, LIMITS.conciseText),
-      ...(f.suggestion ? { suggestion: clip(f.suggestion, LIMITS.conciseText) } : {}),
-    };
-  }
+export function compactFinding(f: FindingRecord): CompactFinding {
   return {
-    ...base,
-    rationale: clip(f.rationale, LIMITS.detailedText),
-    id: f.id,
+    severity: f.severity,
     category: f.category,
-    confidence: f.confidence,
-    end_line: f.end_line,
-    suggestion: f.suggestion == null ? null : clip(f.suggestion, LIMITS.detailedText),
+    title: clip(f.title, LIMITS.title),
+    file: f.file,
+    line: f.start_line,
+    rationale: clip(f.rationale, LIMITS.findingText),
+    ...(f.suggestion ? { suggestion: clip(f.suggestion, LIMITS.findingText) } : {}),
   };
 }
 

@@ -13,7 +13,7 @@ Claude Code отримує п'ять інструментів DevDigest: спи�
 | R3 | Прогін не встиг → не помилка, а `status: "running"` з `repo`, `pr`, `run_id` для наступного виклику | T5 |
 | R4 | Захист від повторної оплати: приєднання до активного прогону, не більше одного POST, без авто-повторів; обрив виклику не скасовує прогін | T5 |
 | R5 | Рев'ю йде по актуальному коміту PR і не стартує, коли дифу точно немає | T5 |
-| R6 | `get_findings`: вердикт готового прогону, сторінки по 10, `min_severity`, `response_format`, без dismissed | T3, T4 |
+| R6 | `get_findings`: вердикт готового прогону й усі зауваження за номером PR, без dismissed (спрощено, див. §10) | T3, T4 |
 | R7 | `list_agents` дає валідний id і ніколи не повертає `system_prompt` | T2, T4 |
 | R8 | `get_conventions` повертає лише прийняті конвенції; кількість у коді не зашита | T4 |
 | R9 | `get_blast_radius` читає готовий `GET /pulls/:id/blast`, відповідь обмежена | T4 |
@@ -510,8 +510,8 @@ implementer-guard забороняє ці файли й встановлення
 | Tool | Плоскі аргументи | Що повертає (concise) | Annotations | Маршрути API |
 |---|---|---|---|---|
 | `list_agents` | — | `id, name, description, model, enabled` | T / F / T / F | `/agents` |
-| `run_agent_on_pr` | `repo`, `pr`, `agent` | verdict, score, counts, перші 10 findings | F / F / F / T | `/repos`, `/agents`, PR за номером, `/pulls/:id`, `/runs/active`, `POST /review`, `/runs`, `/reviews` |
-| `get_findings` | `repo`, `pr`, `agent?`, `run_id?`, `min_severity?`, `response_format` = concise, `limit` = 10 (1–50), `offset` = 0 | те саме для готового прогону | T / F / T / T | `/repos`, `/agents`, PR за номером, `/runs`, `/reviews` |
+| `run_agent_on_pr` | `repo`, `pr`, `agent` | verdict, score, counts, findings (до 30) | F / F / F / T | `/repos`, `/agents`, PR за номером, `/pulls/:id`, `/runs/active`, `POST /review`, `/runs`, `/reviews` |
+| `get_findings` | `pr`, `repo?`, `agent?` | те саме для готового прогону | T / F / T / T | `/repos`, `/agents`, PR за номером, `/runs`, `/reviews` |
 | `get_conventions` | `repo` | прийняті правила з місцем у коді | T / F / T / F | `/repos`, `/repos/:id/conventions` |
 | `get_blast_radius` | `repo`, `pr` | символи, callers, endpoints, crons | T / F / T / T | `/repos`, PR за номером, `/pulls/:id`, `/pulls/:id/blast` |
 
@@ -525,8 +525,8 @@ implementer-guard забороняє ці файли й встановлення
 | Tool | `description` |
 |---|---|
 | `list_agents` | List the DevDigest review agents: id, name, what each one checks, model, enabled. Call it to get a valid `agent` for run_agent_on_pr or get_findings. |
-| `run_agent_on_pr` | Start a new paid DevDigest review of a pull request with one agent, wait for it and return its verdict and findings. Call it only when the user asks for a new review. If it is still running when the wait ends, returns status "running" and a run_id to read with get_findings. |
-| `get_findings` | Read the verdict and findings of a review that already ran on a pull request: the latest run, or the one chosen by agent or run_id. Use it when the user asks what a review found; it never starts one (use run_agent_on_pr for that). |
+| `run_agent_on_pr` | Start a new paid DevDigest review of a pull request with one agent, wait for it and return its verdict and findings. Call it only when the user asks for a new review. If it is still running when the wait ends, returns status "running": read the result later with get_findings. |
+| `get_findings` | Read the verdict and findings of a review that already ran on a pull request: the latest run, or the latest run of one agent. Use it when the user asks what a review found; it never starts one (use run_agent_on_pr for that). |
 | `get_conventions` | Get the coding conventions people accepted for a repository in DevDigest, each with the code location that shows it. Use it before writing or reviewing code in that repository. |
 | `get_blast_radius` | Show what a pull request can affect: changed symbols, their callers, endpoints and cron jobs, from the DevDigest code index. Use it to judge risk or choose what to test; for review findings use get_findings. |
 
@@ -548,13 +548,14 @@ implementer-guard забороняє ці файли й встановлення
 // get_findings — RunResultSchema; run_agent_on_pr — RunResultSchema.extend({ joined_existing_run: z.boolean() }) (обов'язкове, лише в нього)
 { status: "done" | "running", repo, pr, run_id, agent: string | null,
   verdict?: string | null, score?: number | null, summary?,     // лише done; summary ≤ 600
-  counts: { critical, warning, suggestion },                    // без dismissed, до min_severity
-  total, returned, offset, hidden_dismissed, findings: [], hint? }
+  counts: { critical, warning, suggestion },                    // без dismissed
+  total, returned, hidden_dismissed, findings: [], hint? }
 
-// finding, concise:  { severity, title, file, line, category, rationale, suggestion? }   line = start_line, тексти ≤ 350
-// finding, detailed: + { id, confidence, end_line }, тексти ≤ 4000
+// finding: { severity, category, title, file, line, rationale, suggestion? }   line = start_line, тексти ≤ 1000
 ```
-`hint` каже, як отримати наступну сторінку (`offset`) або завершити прогін: `Call get_findings with repo "…", pr …, run_id "…".`
+`hint` каже, як дочитати прогін (`call get_findings with pr …, repo "…", agent "…"`), що показано лише 30 найважливіших, або що це старіший прогін, бо останній не дав результату.
+
+> Спрощення 2026-12-15 (після порівняння з версією вчителя): `get_findings` вимагає лише `pr`. Без `repo` сервер шукає репозиторій у БД, а якщо номер повторюється, бере той, де є рев'ю. `run_id`, `min_severity`, `response_format`, `limit`, `offset` прибрано. Цей розділ має перевагу над описами задач T3–T5 у §7.
 
 **Помилки (`isError: true`)**
 
@@ -567,7 +568,8 @@ implementer-guard забороняє ці файли й встановлення
 | Агента не знайдено | `Agent "<x>" not found. Available: <name>, … Call list_agents for ids.` |
 | Агент неоднозначний | `Several agents are named "<x>": <id>, … Pass the id.` |
 | Прогонів немає | `No runs for <repo> PR <n>. Start one with run_agent_on_pr.` |
-| `run_id` не з цього PR | `Run <id> is not a run of <repo> PR <n>. Omit run_id to read the latest one.` |
+| `repo` не вказано, PR немає в БД | `PR <n> is not stored in DevDigest. Pass repo as owner/name to look it up on GitHub. Available: <full_name>, ….` |
+| `repo` не вказано, PR є в кількох | `PR <n> exists in several repositories: <full_name>, …. Pass repo.` |
 | `failed` | `Run <id> failed: <error>. Fix the cause (often a provider key in Settings), then call run_agent_on_pr again.` |
 | `cancelled` | `Run <id> was cancelled. Call run_agent_on_pr to start a new one.` |
 | Немає дифу | `No diff is available for <repo> PR <n>. Nothing was started. Check the GitHub token in Settings.` |
@@ -584,8 +586,8 @@ implementer-guard забороняє ці файли й встановлення
 |---|---|
 | Старт чату | інструменти відкладені; бюджет описів перевіряє тест |
 | `list_agents` | без `system_prompt` (6 агентів ≈ 24 тис. символів), без version і статистики |
-| `run_agent_on_pr` | перші 10 findings, без трасування й логів; полінг не бачить модель |
-| `get_findings` | спершу counts, далі сторінка; `rationale` ≤ 350; повні тексти лише в detailed |
+| `run_agent_on_pr` | до 30 findings, без трасування й логів; полінг не бачить модель |
+| `get_findings` | спершу counts, далі до 30 найважливіших; `rationale` і `suggestion` ≤ 1000 |
 | `get_conventions` | лише прийняті, без фрагментів коду |
 | `get_blast_radius` | 10 × 5 і повні `totals` замість повного списку |
 
@@ -611,7 +613,7 @@ implementer-guard забороняє ці файли й встановлення
 | 4 | «Які конвенції прийняті в owner/repo?» | кількість = accepted в UI |
 | 5 | «Що може зачепити PR N?» | числа збігаються з карткою Blast Radius |
 | 6 | «Поясни `scripts/dev.sh`» | інструменти DevDigest не викликано |
-| 7 | Inspector із `DEVDIGEST_RUN_WAIT_SECONDS=1` і `run_agent_on_pr` (**другий платний прогін, окремий дозвіл**) | `status: "running"`; потім `get_findings` з тим `run_id` дає результат. Без дозволу — покриває тест T5 |
+| 7 | Inspector із `DEVDIGEST_RUN_WAIT_SECONDS=1` і `run_agent_on_pr` (**другий платний прогін, окремий дозвіл**) | `status: "running"`; потім `get_findings` з тим `pr` дає результат. Без дозволу — покриває тест T5 |
 | 8 | Зупинити API, повторити запит 3 | текст із `./scripts/dev.sh`; MCP не впав |
 
 Обрано не той інструмент → правити `description` чи `instructions` і повторити.

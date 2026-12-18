@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ToolError } from '../src/errors.js';
-import { loadRunResult, RunResultSchema, type RunRef } from '../src/run-result.js';
+import { loadRunResult, MAX_FINDINGS, RunResultSchema, type RunRef } from '../src/run-result.js';
 import { handle, prArg } from '../src/tools/common.js';
 import { connect } from './helpers/connect.js';
 import { finding, reviewRecord, runSummary } from './helpers/fake-api.js';
@@ -29,48 +29,28 @@ function manyFindings() {
 describe('loadRunResult: done', () => {
   const review = reviewRecord({ findings: manyFindings() });
 
-  it('pages 23 findings as 10/10/3 without repeats and with a next-page hint', async () => {
-    const run = runSummary();
-    const pages = [];
-    for (const offset of [0, 10, 20]) pages.push(await loadRunResult(api([review]), ref, run, { offset }));
-    expect(pages.map((p) => p.returned)).toEqual([10, 10, 3]);
-    const keys = pages.flatMap((p) => p.findings.map((f) => `${f.file}:${f.line}`));
-    expect(new Set(keys).size).toBe(23);
-    expect(pages[0]?.findings[0]?.severity).toBe('CRITICAL');
-    expect(pages[0]?.hint).toContain('offset 10');
-    expect(pages[1]?.hint).toContain('offset 20');
-    expect(pages[2]?.hint).toBeUndefined();
-    expect(pages[0]).toMatchObject({ status: 'done', total: 23, verdict: 'comment', score: 80, repo: 'acme/shop', pr: 7 });
-    expect(RunResultSchema.safeParse(pages[0]).success).toBe(true);
+  it('returns all findings at once, worst first; dismissed are only counted aside', async () => {
+    const r = await loadRunResult(api([review]), ref, runSummary());
+    expect(r).toMatchObject({ status: 'done', total: 23, returned: 23, verdict: 'comment', score: 80, repo: 'acme/shop', pr: 7 });
+    expect(r.counts).toEqual({ critical: 3, warning: 8, suggestion: 12 });
+    expect(r.hidden_dismissed).toBe(2);
+    expect(r.findings[0]?.severity).toBe('CRITICAL');
+    expect(r.findings.some((f) => f.file === 'src/d.ts')).toBe(false);
+    expect(r.hint).toBeUndefined();
+    expect(RunResultSchema.safeParse(r).success).toBe(true);
   });
 
-  it('min_severity narrows total but never counts; dismissed are only counted aside', async () => {
-    const all = await loadRunResult(api([review]), ref, runSummary());
-    const crit = await loadRunResult(api([review]), ref, runSummary(), { minSeverity: 'CRITICAL' });
-    expect(crit.counts).toEqual(all.counts);
-    expect(all.counts).toEqual({ critical: 3, warning: 8, suggestion: 12 });
-    expect(crit.total).toBe(3);
-    expect(all.hidden_dismissed).toBe(2);
-    const warn = await loadRunResult(api([review]), ref, runSummary(), { minSeverity: 'WARNING', limit: 50 });
-    expect(warn.total).toBe(11);
-    expect(warn.findings.some((f) => f.file === 'src/d.ts')).toBe(false);
+  it('above the cap keeps the most severe and says where the rest is', async () => {
+    const extra = Array.from({ length: 20 }, (_, i) => finding({ id: `x${i}`, severity: 'SUGGESTION', file: 'src/x.ts', start_line: i + 1 }));
+    const r = await loadRunResult(api([reviewRecord({ findings: [...manyFindings(), ...extra] })]), ref, runSummary());
+    expect(r).toMatchObject({ total: 43, returned: MAX_FINDINGS });
+    expect(r.findings.filter((f) => f.severity !== 'SUGGESTION')).toHaveLength(11);
+    expect(r.hint).toContain('30 most severe of 43');
   });
 
-  it('an offset beyond the end returns nothing and says how to restart', async () => {
-    const r = await loadRunResult(api([review]), ref, runSummary(), { offset: 99 });
-    expect(r.findings).toEqual([]);
-    expect(r.hint).toContain('offset 0');
-  });
-
-  it('keeps null verdict and score; detailed adds the long fields', async () => {
-    const r = await loadRunResult(
-      api([reviewRecord({ verdict: null, score: null, findings: [finding()] })]),
-      ref,
-      runSummary(),
-      { format: 'detailed' },
-    );
+  it('keeps null verdict and score', async () => {
+    const r = await loadRunResult(api([reviewRecord({ verdict: null, score: null, findings: [finding()] })]), ref, runSummary());
     expect(r).toMatchObject({ verdict: null, score: null });
-    expect(r.findings[0]).toMatchObject({ id: 'f-1', category: 'bug', end_line: 4, suggestion: null });
   });
 
   it('ignores summary-kind reviews and other runs; a missing review says it was deleted', async () => {
