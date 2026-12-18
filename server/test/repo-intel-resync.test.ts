@@ -11,7 +11,11 @@
  * happy path here takes the cheap `sha_unchanged` branch — it exercises the
  * sync→delegate handoff without re-running the parse.
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+
+const fullIndex = vi.hoisted(() => vi.fn());
+vi.mock('../src/modules/repo-intel/pipeline/full.js', () => ({ runFullIndex: fullIndex }));
+
 import { RepoIntelService } from '../src/modules/repo-intel/service.js';
 import { MockGitClient } from '../src/adapters/mocks.js';
 import { INDEXER_VERSION } from '../src/modules/repo-intel/constants.js';
@@ -112,5 +116,37 @@ describe('RepoIntelService.resyncRepo', () => {
 
     expect(result.status).toBe('degraded');
     expect(result.reason).toMatch(/^sync_failed:/);
+  });
+
+  it('runs a full index when the index is partial, even if the sha is unchanged', async () => {
+    fullIndex.mockReset();
+    fullIndex.mockResolvedValue({ status: 'full', filesIndexed: 3, filesSkipped: 0, durationMs: 1 });
+    const git = new MockGitClient({ head: 'sha-1', syncedHead: 'sha-1' });
+    const { service, touched } = makeService({
+      basics: { id: 'r1', owner: 'acme', name: 'app', defaultBranch: 'main', clonePath: '/mock/clone' },
+      state: { ...stateAt('sha-1'), status: 'partial' },
+      git,
+    });
+
+    const result = await service.resyncRepo('r1');
+
+    expect(fullIndex).toHaveBeenCalledTimes(1);
+    expect(result.status).toBe('full');
+    expect(touched.n).toBe(0);
+  });
+
+  it('does not reindex a full index whose sha is unchanged', async () => {
+    fullIndex.mockReset();
+    const git = new MockGitClient({ head: 'sha-1', syncedHead: 'sha-1' });
+    const { service } = makeService({
+      basics: { id: 'r1', owner: 'acme', name: 'app', defaultBranch: 'main', clonePath: '/mock/clone' },
+      state: stateAt('sha-1'),
+      git,
+    });
+
+    const result = await service.resyncRepo('r1');
+
+    expect(fullIndex).not.toHaveBeenCalled();
+    expect(result.reason).toBe('sha_unchanged');
   });
 });

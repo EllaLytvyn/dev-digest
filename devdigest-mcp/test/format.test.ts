@@ -14,19 +14,13 @@ describe('clip', () => {
 describe('compactFinding', () => {
   const f = finding({ rationale: 'r'.repeat(500), suggestion: 's'.repeat(5000), id: 'f-9' });
 
-  it('concise: only five fields, rationale clipped to 350', () => {
+  it('seven fields; rationale and suggestion clipped to 1000, no suggestion when the agent gave none', () => {
     const c = compactFinding(f);
-    expect(Object.keys(c).sort()).toEqual(['file', 'line', 'rationale', 'severity', 'title']);
-    expect(c.rationale).toHaveLength(350);
-    expect(c.line).toBe(3);
-  });
-
-  it('detailed: adds id, category, confidence, end_line, suggestion; texts clipped to 4000', () => {
-    const c = compactFinding(f, 'detailed');
-    expect(c).toMatchObject({ id: 'f-9', category: 'bug', confidence: 0.8, end_line: 4 });
-    expect(c.suggestion).toHaveLength(4000);
+    expect(Object.keys(c).sort()).toEqual(['category', 'file', 'line', 'rationale', 'severity', 'suggestion', 'title']);
     expect(c.rationale).toHaveLength(500);
-    expect(compactFinding(finding(), 'detailed').suggestion).toBeNull();
+    expect(c.suggestion).toHaveLength(1000);
+    expect(c.line).toBe(3);
+    expect(compactFinding(finding())).not.toHaveProperty('suggestion');
   });
 });
 

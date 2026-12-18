@@ -4,6 +4,7 @@ import {
   Finding,
   Intent,
   BlastRadius,
+  PrBlast,
   Risks,
   PrHistory,
   SmartDiff,
@@ -103,6 +104,38 @@ describe('AI contracts parse fixtures', () => {
         ],
       }),
     ).not.toThrow();
+  });
+
+  it('PrBlast', () => {
+    const ok = {
+      changed_symbols: [{ name: 'rateLimit', file: 'a.ts', kind: 'function' }],
+      downstream: [
+        {
+          symbol: 'rateLimit',
+          callers: [{ name: 'publicRouter', file: 'b.ts', line: 23 }],
+          callers_total: 25,
+          endpoints_affected: ['GET /x'],
+          crons_affected: ['c'],
+        },
+      ],
+      file_facts: [{ file: 'b.ts', endpoints: ['GET /x'], crons: [] }],
+      summary: 's',
+      degraded: true,
+      reason: 'index_partial',
+      indexed_sha: 'abc123',
+    };
+    expect(() => PrBlast.parse(ok)).not.toThrow();
+    expect(() => BlastRadius.parse(ok)).not.toThrow();
+    expect(() => PrBlast.parse({ ...ok, reason: null, indexed_sha: null, degraded: false })).not.toThrow();
+
+    const { degraded: _d, ...noDegraded } = ok;
+    expect(() => PrBlast.parse(noDegraded)).toThrow();
+    const noTotal = {
+      ...ok,
+      downstream: [{ ...ok.downstream[0], callers_total: undefined }],
+    };
+    expect(() => PrBlast.parse(noTotal)).toThrow();
+    expect(() => PrBlast.parse({ ...ok, reason: 'other' })).toThrow();
   });
 
   it('SmartDiff (data.jsx DIFF)', () => {

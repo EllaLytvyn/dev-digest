@@ -28,23 +28,29 @@ const get = (c: Awaited<ReturnType<typeof connect>>, args: Record<string, unknow
 type Sc = { run_id: string; verdict: string; total: number; findings: unknown[] };
 
 describe('get_findings', () => {
-  it('reads the latest run, or the one chosen by agent or run_id, and never POSTs', async () => {
+  it('reads the latest run, or the latest one of an agent, and never POSTs', async () => {
     const c = await connect(registerGetFindings, routes());
     expect((await get(c)).structuredContent).toMatchObject({ run_id: 'run-3', verdict: 'approve' });
     const byAgent = (await get(c, { agent: 'security' })).structuredContent as Sc;
     expect(byAgent).toMatchObject({ run_id: 'run-2', total: 2 });
-    expect(((await get(c, { run_id: 'run-1' })).structuredContent as Sc).verdict).toBe('request_changes');
+    // Blank form fields count as omitted.
+    expect((await get(c, { agent: '' })).structuredContent).toMatchObject({ run_id: 'run-3' });
     expect(c.fake.calls.some((x) => x.method === 'POST')).toBe(false);
     await c.close();
   });
 
-  it('a run_id from another PR is an error; no runs is an error naming run_agent_on_pr', async () => {
+  it('asks for the PR number only; repo and agent are optional', async () => {
     const c = await connect(registerGetFindings, routes());
-    const bad = await get(c, { run_id: 'nope' });
-    expect(bad.isError).toBe(true);
-    expect(JSON.stringify(bad)).toContain('is not a run of acme/shop PR 7');
+    const { tools } = await c.client.listTools();
+    const schema = tools[0]?.inputSchema as { properties: object; required?: string[] };
+    expect(Object.keys(schema.properties)).toEqual(['pr', 'repo', 'agent']);
+    expect(schema.required).toEqual(['pr']);
+    const res = await c.client.callTool({ name: 'get_findings', arguments: { pr: 7 } });
+    expect(res.structuredContent).toMatchObject({ repo: 'acme/shop', run_id: 'run-3' });
     await c.close();
+  });
 
+  it('no runs is an error naming run_agent_on_pr', async () => {
     const empty = await connect(registerGetFindings, routes([]));
     const res = await get(empty);
     expect(res.isError).toBe(true);
@@ -57,7 +63,7 @@ describe('get_findings', () => {
       ...routes(),
       'GET /repos/repo-1/pulls/2': { json: prMeta({ number: 2 }) },
     });
-    const res = await get(c, { pr: '2', limit: '10', offset: '0' });
+    const res = await get(c, { pr: '2' });
     expect(res.isError).toBeFalsy();
     expect(res.structuredContent).toMatchObject({ pr: 2, total: 0, status: 'done' });
 
@@ -76,16 +82,17 @@ describe('get_findings', () => {
     await c.close();
   });
 
-  it('a failed latest run mentions the older finished run', async () => {
+  it('a failed latest run falls back to the older finished one and says so', async () => {
     const c = await connect(
       registerGetFindings,
       routes([runSummary({ run_id: 'run-9', status: 'failed', error: 'boom' }), runSummary({ run_id: 'run-2' })]),
     );
     const res = await get(c);
-    expect(res.isError).toBe(true);
-    const text = JSON.stringify(res);
-    expect(text).toContain('Run run-9 failed: boom');
-    expect(text).toContain('run_id \\"run-2\\"');
+    expect(res.isError).toBeFalsy();
+    expect(res.structuredContent).toMatchObject({ run_id: 'run-2', total: 2 });
+    const { hint } = res.structuredContent as { hint: string };
+    expect(hint).toContain('older run');
+    expect(hint).toContain('Run run-9 failed: boom');
     await c.close();
   });
 });

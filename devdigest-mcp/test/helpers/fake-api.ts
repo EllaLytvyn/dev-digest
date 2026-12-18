@@ -1,9 +1,9 @@
 import {
   Agent,
-  BlastRadius,
   ConventionCandidate,
   ConventionsView,
   FindingRecord,
+  PrBlast,
   PrDetail,
   PrMeta,
   Repo,
@@ -215,16 +215,21 @@ export function conventionsView(over: Record<string, unknown> = {}) {
 }
 
 export function blastRadius(over: Record<string, unknown> = {}) {
-  return BlastRadius.parse({
+  return PrBlast.parse({
     changed_symbols: [{ name: 'pay', file: 'src/a.ts', kind: 'function' }],
     downstream: [
       {
         symbol: 'pay',
         callers: [{ name: 'checkout', file: 'src/b.ts', line: 12 }],
+        callers_total: 1,
         endpoints_affected: ['POST /pay'],
         crons_affected: [],
       },
     ],
+    file_facts: [],
+    degraded: false,
+    reason: null,
+    indexed_sha: 'abc123',
     summary: '1 symbol changed.',
     ...over,
   });

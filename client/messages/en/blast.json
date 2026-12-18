@@ -5,19 +5,65 @@
   "definedIn": "Defined in {files}",
   "noCallers": "No callers found in the index.",
   "stat": {
-    "symbols": "{count, plural, one {# symbol} other {# symbols}}",
-    "callers": "{count, plural, one {# caller} other {# callers}}",
-    "endpoints": "{count, plural, one {# endpoint} other {# endpoints}}",
-    "crons": "cron/jobs"
+    "symbols": "<b>{count}</b> {count, plural, one {symbol} other {symbols}}",
+    "callers": "<b>{count}</b> {count, plural, one {caller} other {callers}}",
+    "endpoints": "<b>{count}</b> {count, plural, one {endpoint} other {endpoints}}",
+    "crons": "<b>{count}</b> {count, plural, one {cron} other {crons}}"
   },
   "view": {
-    "tree": "tree",
-    "graph": "graph"
+    "label": "View",
+    "tree": "Tree",
+    "graph": "Graph"
   },
   "callerCount": "{count, plural, one {# caller} other {# callers}}",
-  "noDownstream": "{count} changed symbol(s), no downstream callers found.",
+  "showing": "Showing {shown} of {total} callers",
+  "withoutCallers": "{count, plural, one {# symbol without callers} other {# symbols without callers}}",
+  "noSymbols": "This PR changes no indexed symbols.",
+  "noDownstream": "{count, plural, one {# changed symbol} other {# changed symbols}}, no downstream callers found.",
+  "noDownstreamPartial": "No callers found, but the index is incomplete, so some may be missing.",
+  "badge": {
+    "partial": "Index incomplete",
+    "unavailable": "Index unavailable"
+  },
+  "reason": {
+    "flag_off": "Blast radius is turned off.",
+    "index_failed": "Indexing this repository failed.",
+    "index_partial": "The index is incomplete, so some callers may be missing.",
+    "repo_too_large": "This repository is too large to index.",
+    "no_data": "This repository is not indexed yet."
+  },
+  "resync": {
+    "action": "Resync",
+    "running": "Re-indexing…",
+    "done": "Resync finished, but the index is still incomplete.",
+    "timeout": "The index did not update. Check that the repository is cloned.",
+    "notStarted": "Resync could not start."
+  },
   "graph": {
     "empty": "No downstream callers to graph.",
-    "ariaLabel": "Blast radius graph"
+    "ariaLabel": "Blast radius graph: {symbols} symbols, {callers} callers, {endpoints} endpoints, {crons} crons",
+    "truncated": "Showing {symbols} of {totalSymbols} symbols with callers, {links} of {totalLinks} caller links, {leaves} of {totalLeaves} endpoints and crons.",
+    "legend": {
+      "symbol": "Changed symbol",
+      "caller": "Caller",
+      "endpoint": "Endpoint",
+      "cron": "Cron / job"
+    },
+    "title": "Blast radius graph",
+    "hint": "Hover a node, or Tab to it, to trace what it touches.",
+    "column": {
+      "symbol": "{count, plural, one {# symbol} other {# symbols}}",
+      "caller": "{count, plural, one {# caller} other {# callers}}",
+      "endpoint": "{count, plural, one {# endpoint} other {# endpoints}}",
+      "cron": "{count, plural, one {# cron} other {# crons}}"
+    }
+  },
+  "history": {
+    "title": "Prior PRs touching these files",
+    "hint": "Latest merged PRs that touched the main changed files of this PR.",
+    "empty": "No earlier merged PRs touched these files.",
+    "files": "{count, plural, one {# shared file} other {# shared files}}",
+    "configError": "Add a GitHub token in Settings to see prior PRs.",
+    "unavailable": "Prior PRs are unavailable right now."
   }
 }

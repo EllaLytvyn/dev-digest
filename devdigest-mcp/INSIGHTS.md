@@ -41,6 +41,12 @@ The tool callback's second argument is a `ServerContext` whose `ctx.mcpReq.signa
 ### 2026-12-15 · MCP Inspector 2.13 works with SDK v2 — use its CLI mode for a headless check (A8 confirmed)
 `npx -y @modelcontextprotocol/inspector --cli node_modules/.bin/tsx src/index.ts --method tools/list` (or `--method tools/call --tool-name get_conventions --tool-arg repo=quick-blog`) prints JSON without opening a browser; `npm run inspect` opens the web UI. Evidence: run from `devdigest-mcp/`, Inspector `--version` 2.13.0.
 
+### 2026-12-15 · Use `orNull()` for nullable output fields, not `.nullable()` — Zod 4.6 folds it into a `type` array
+`z.string().nullable()` and a plain `z.union([z.string(), z.null()])` both become `type: ["string","null"]`, which the Inspector flags as non-portable; a description on the inner type keeps `anyOf`. Evidence: `orNull` in `src/run-result.ts`, test "lists no `type` arrays" in `test/server.test.ts`.
+
+### 2026-12-15 · A long tool call must send `notifications/progress`, or the Inspector drops it after 60 s
+Send progress with `ctx.mcpReq._meta?.progressToken` (the Inspector restarts its 60 s clock on each one) instead of shortening the server's wait, which only returns `running` with no findings. A dropped call does not stop the paid run: read it with `get_findings`. Evidence: `progressBeat` in `src/tools/run-agent-on-pr.ts`; run `1eeb7c96` on PR #29 took 125 s and finished `done`.
+
 ## Recurring Errors & Fixes
 <!-- error → cause → fix -->
 
@@ -49,6 +55,9 @@ The tool callback's second argument is a `ServerContext` whose `ctx.mcpReq.signa
 
 ### 2026-12-15 — package created (T0–T6)
 Built the five-tool stdio server as a thin HTTP client over the API, plus `GET /repos/:id/pulls/:number` in the server; 120 hermetic tests incl. a stdio smoke on the `.mcp.json` command. Plan-verifier PASS, architecture review 0 critical; two more v1 borderline decisions (pre-POST diff check, head_sha sync) recorded in plan §6.
+
+### 2026-12-15 — get_blast_radius matches the card
+The tool now returns per-symbol endpoints/crons, `degraded` / `reason` and explicit truncation; totals count `downstream` (distinct names), like the card, not `changed_symbols`. Checked live on upstream PRs #29, #303 and #318.
 
 ## Open Questions
 <!-- unresolved items, conflicting entries to review -->

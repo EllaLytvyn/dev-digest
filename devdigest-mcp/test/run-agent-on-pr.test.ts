@@ -124,6 +124,23 @@ describe('run_agent_on_pr: time runs out', () => {
     expect(c.fake.callsTo(RUNS)).toHaveLength(4);
   });
 
+  it('progress keeps a client with a 60 s limit waiting until a 90 s review returns its findings', async () => {
+    const running = { json: [runSummary({ status: 'running' })] };
+    const over = { [RUNS]: sequence(...Array.from({ length: 30 }, () => running), { json: [runSummary()] }) };
+    const c = await setup(over, { runWaitMs: 600_000 });
+    const seen: number[] = [];
+    const pending = c.client.callTool(
+      { name: 'run_agent_on_pr', arguments: ARGS },
+      { timeout: 60_000, resetTimeoutOnProgress: true, onprogress: (p) => seen.push(p.progress) },
+    );
+    await vi.advanceTimersByTimeAsync(95_000);
+    const res = await pending;
+    expect(res.structuredContent).toMatchObject({ status: 'done', total: 1 });
+    expect(seen).toHaveLength(30);
+    expect(seen).toEqual([...seen].sort((a, b) => a - b));
+    expect(seen.at(-1)).toBe(90);
+  });
+
   it('two read errors then done is a success; three in a row fail with the run_id', async () => {
     const boom = { status: 500, json: { error: { code: 'x', message: 'boom' } } };
     const ok = { json: [runSummary()] };

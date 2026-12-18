@@ -8,15 +8,17 @@ import { s } from "./styles";
 
 interface OverviewTabProps {
   prId: string | null;
+  repoId: string | null;
+  repoFullName: string | null;
   prBody: string | null | undefined;
 }
 
-export function OverviewTab({ prId, prBody }: OverviewTabProps) {
+export function OverviewTab({ prId, repoId, repoFullName, prBody }: OverviewTabProps) {
   return (
     <>
       <div style={s.columns}>
         <IntentCard prId={prId} />
-        <BlastCard prId={prId} />
+        <BlastCard prId={prId} repoId={repoId} repoFullName={repoFullName} />
       </div>
       {prBody && (
         <section>

@@ -12,9 +12,9 @@ const DESCRIPTIONS: Record<string, string> = {
   list_agents:
     'List the DevDigest review agents: id, name, what each one checks, model, enabled. Call it to get a valid `agent` for run_agent_on_pr or get_findings.',
   run_agent_on_pr:
-    'Start a new paid DevDigest review of a pull request with one agent, wait for it and return its verdict and findings. Call it only when the user asks for a new review. If it is still running when the wait ends, returns status "running" and a run_id to read with get_findings.',
+    'Start a new paid DevDigest review of a pull request with one agent, wait for it and return its verdict and findings. Call it only when the user asks for a new review. If it is still running when the wait ends, returns status "running": read the result later with get_findings.',
   get_findings:
-    'Read the verdict and findings of a review that already ran on a pull request: the latest run, or the one chosen by agent or run_id. Use it when the user asks what a review found; it never starts one (use run_agent_on_pr for that).',
+    'Read the verdict and findings of a review that already ran on a pull request: the latest run, or the latest run of one agent. Use it when the user asks what a review found; it never starts one (use run_agent_on_pr for that).',
   get_conventions:
     'Get the coding conventions people accepted for a repository in DevDigest, each with the code location that shows it. Use it before writing or reviewing code in that repository.',
   get_blast_radius:
@@ -70,6 +70,23 @@ describe('server contract', () => {
     for (const n of ['run_agent_on_pr', 'get_findings', 'get_blast_radius']) {
       expect((byName[n]?.inputSchema as Schema).properties?.pr?.maximum, n).toBe(2147483647);
     }
+  });
+
+  it('lists no `type` arrays: clients with a single-type dialect reject them', async () => {
+    const { tools } = await listTools();
+    const found: string[] = [];
+    const walk = (node: unknown, at: string): void => {
+      if (node === null || typeof node !== 'object') return;
+      for (const [key, value] of Object.entries(node)) {
+        if (key === 'type' && Array.isArray(value)) found.push(at);
+        walk(value, `${at}.${key}`);
+      }
+    };
+    for (const tool of tools) {
+      walk(tool.inputSchema, `${tool.name}.input`);
+      walk(tool.outputSchema, `${tool.name}.output`);
+    }
+    expect(found).toEqual([]);
   });
 
   it('stays inside the context budget', async () => {

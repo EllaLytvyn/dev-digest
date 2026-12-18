@@ -1,16 +1,17 @@
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { McpServer, ServerContext } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import type { ToolDeps } from '../api.js';
 import { ApiError, ToolError } from '../errors.js';
 import { resolveAgent, resolvePull, resolveRepo } from '../http/resolve.js';
-import { loadRunResult, RunAgentResultSchema, type RunAgentResult, type RunRef } from '../run-result.js';
+import { loadRunResult, readCall, RunAgentResultSchema, type RunAgentResult, type RunRef } from '../run-result.js';
+import type { Logger } from '../log.js';
 import { handle, PAID_RUN, prArg, repoArg } from './common.js';
 
 export const POLL_INTERVAL_MS = 3000;
 const MAX_READ_FAILURES = 3;
 
 const DESCRIPTION =
-  'Start a new paid DevDigest review of a pull request with one agent, wait for it and return its verdict and findings. Call it only when the user asks for a new review. If it is still running when the wait ends, returns status "running" and a run_id to read with get_findings.';
+  'Start a new paid DevDigest review of a pull request with one agent, wait for it and return its verdict and findings. Call it only when the user asks for a new review. If it is still running when the wait ends, returns status "running": read the result later with get_findings.';
 
 const InputSchema = z.object({
   repo: repoArg,
@@ -20,7 +21,27 @@ const InputSchema = z.object({
 
 type RunArgs = z.infer<typeof InputSchema>;
 
-const q = (s: string): string => JSON.stringify(s);
+/** Tells the client the call is alive: clients that drop a call after 60 s start their clock again. */
+type Beat = (waitedMs: number) => Promise<void>;
+
+function progressBeat(ctx: ServerContext, totalMs: number, log: Logger): Beat {
+  const progressToken = ctx.mcpReq._meta?.progressToken;
+  // No token: the client did not ask for progress, and the spec forbids sending it.
+  if (progressToken === undefined) return async () => {};
+  return async (waitedMs) => {
+    const progress = Math.round(waitedMs / 1000);
+    try {
+      await ctx.mcpReq.notify({
+        method: 'notifications/progress',
+        params: { progressToken, progress, total: Math.round(totalMs / 1000), message: `Review is running, ${progress} s` },
+      });
+    } catch (err) {
+      // Progress is a courtesy: the paid run must still be awaited and returned.
+      log.error('progress notification failed', err);
+    }
+  };
+}
+
 const sentence = (s: string): string => (/[.!?]$/.test(s.trim()) ? s.trim() : `${s.trim()}.`);
 
 /** Resolves after `ms`, or early when the client aborts. Global `setTimeout`, so fake timers drive it. */
@@ -52,15 +73,14 @@ function runningResult(ref: RunRef, runId: string, agent: string, joined: boolea
     counts: { critical: 0, warning: 0, suggestion: 0 },
     total: 0,
     returned: 0,
-    offset: 0,
     hidden_dismissed: 0,
     findings: [],
-    hint: `Run ${runId} is still running. When it is done, call get_findings with repo ${q(ref.repo)}, pr ${ref.pr}, run_id ${q(runId)}.`,
+    hint: `Run ${runId} is still running. When it is done, call ${readCall(ref, agent)}.`,
     joined_existing_run: joined,
   };
 }
 
-async function runAgentOnPr(deps: ToolDeps, args: RunArgs, signal: AbortSignal): Promise<RunAgentResult> {
+async function runAgentOnPr(deps: ToolDeps, args: RunArgs, signal: AbortSignal, beat: Beat): Promise<RunAgentResult> {
   const { api, config } = deps;
 
   const repo = await resolveRepo(api, args.repo);
@@ -134,7 +154,7 @@ async function runAgentOnPr(deps: ToolDeps, args: RunArgs, signal: AbortSignal):
       failures += 1;
       if (failures >= MAX_READ_FAILURES) {
         throw new ToolError(
-          `Lost contact with DevDigest while waiting for run ${runId}: ${sentence(err.message)} The run may still be going. Do not start it again; call get_findings with repo ${q(ref.repo)}, pr ${ref.pr}, run_id ${q(runId)}.`,
+          `Lost contact with DevDigest while waiting for run ${runId}: ${sentence(err.message)} The run may still be going. Do not start it again; call ${readCall(ref, agent.name)}.`,
         );
       }
     }
@@ -142,6 +162,7 @@ async function runAgentOnPr(deps: ToolDeps, args: RunArgs, signal: AbortSignal):
     const step = Math.min(POLL_INTERVAL_MS, config.runWaitMs - waited);
     await sleep(step, signal);
     waited += step;
+    if (!signal.aborted) await beat(waited);
   }
 
   return runningResult(ref, runId, agent.name, joined);
@@ -156,6 +177,6 @@ export function registerRunAgentOnPr(server: McpServer, deps: ToolDeps): void {
       outputSchema: RunAgentResultSchema,
       annotations: PAID_RUN,
     },
-    (args, ctx) => handle(deps.log, () => runAgentOnPr(deps, args, ctx.mcpReq.signal)),
+    (args, ctx) => handle(deps.log, () => runAgentOnPr(deps, args, ctx.mcpReq.signal, progressBeat(ctx, deps.config.runWaitMs, deps.log))),
   );
 }

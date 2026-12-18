@@ -10,7 +10,7 @@
     "start": "tsx src/index.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run --passWithNoTests",
-    "inspect": "npx @modelcontextprotocol/inspector tsx src/index.ts"
+    "inspect": "npx @modelcontextprotocol/inspector -e DEVDIGEST_RUN_WAIT_SECONDS=600 tsx src/index.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.5.0",

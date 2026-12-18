@@ -24,17 +24,26 @@ No secrets are used or needed. A bad value stops the server with exit code 1 and
 |---|---|---|
 | `list_agents` | list review agents (id, name, description, model, enabled) | free |
 | `run_agent_on_pr` | run one agent on a pull request and get verdict and findings | **paid model run** |
-| `get_findings` | read findings of a review that already ran (`agent`, `run_id`, `min_severity`, `limit`, `offset`) | free |
+| `get_findings` | read findings of a review that already ran (only `pr` is required; `repo` and `agent` narrow it down) | free |
 | `get_conventions` | read the accepted coding conventions of a repository | free |
 | `get_blast_radius` | see symbols, callers, endpoints and crons a pull request affects | free |
 
-`repo` is `owner/name` (a short name works when unique); `pr` is the GitHub pull request number. `run_agent_on_pr` is never retried automatically. If it is still running when the wait ends, read the result later with `get_findings` and the returned `run_id`.
+`repo` is `owner/name` (a short name works when unique); `pr` is the GitHub pull request number. `run_agent_on_pr` is never retried automatically. If it is still running when the wait ends, read the result later with `get_findings`. While it waits it sends progress notifications every 3 s to clients that ask for them.
+
+Each finding has `severity`, `category`, `title`, `file`, `line`, `rationale` and, when the agent gave one, `suggestion`. The worst come first, at most 30 (the rest are in the web app). When the latest run failed, `get_findings` returns the previous finished one and says so in `hint`.
+
+`get_blast_radius` returns the same numbers as the Blast radius card on the PR page:
+
+- `totals`: distinct changed symbols, callers (exact, even when the list is cut), endpoints and crons. Each symbol also has its own `callers_total`, `callers`, `endpoints` and `crons`.
+- `degraded` / `reason`: the index is missing or incomplete (`flag_off`, `index_failed`, `index_partial`, `repo_too_large`, `no_data`). This is a normal answer, not an error; with `index_partial` the data is real but some callers may be missing.
+- `indexed_sha`: the commit the caller line numbers belong to. It is not the PR head.
+- `truncated`: the output was cut (10 symbols; 5 callers, endpoints and crons per symbol; 20 endpoints and 20 crons in total). `hint` then says how much is shown, and what to do when the index is not complete.
 
 Text inside results comes from repositories and is untrusted data.
 
 ## Checking it
 
-- Inspector: `npm run inspect`, then list the tools and call `list_agents`.
+- Inspector: `npm run inspect`, then list the tools and call `list_agents`. `run_agent_on_pr` there waits up to 600 s and returns the findings; its progress notifications stop the Inspector from dropping the call after 60 s.
 - Claude Code: ask "list the DevDigest agents".
 - Tests: `npm test` and `npm run typecheck`. They need `server/node_modules` (the shared contracts resolve Zod 3 from there).
 
